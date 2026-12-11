@@ -50,7 +50,8 @@ export function DashboardPage() {
 
       <DateRangeFilter {...filter} />
 
-      <DataSourceNotice empty={!loading && !error && summary.orders === 0} canManage />
+      {/* Only the training-mode warning here; no "try training mode" tip on the dashboard */}
+      <DataSourceNotice empty={false} canManage />
       {error && <LoadError message={error} onRetry={reload} />}
       {loading && transactions.length === 0 && <LoadingLine label="Loading sales…" />}
 
