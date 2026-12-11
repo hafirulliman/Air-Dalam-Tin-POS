@@ -21,9 +21,9 @@ export interface ReceiptLine {
 /** Characters per line in the printer's standard font */
 export const CHARS_PER_LINE: Record<PaperWidth, number> = { 58: 32, 80: 48 }
 
-const money = (sen: number) => (sen / 100).toFixed(2)
+export const money = (sen: number) => (sen / 100).toFixed(2)
 
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let current = ''
@@ -40,7 +40,7 @@ function wrap(text: string, width: number): string[] {
 }
 
 /** "Subtotal" ............. "16.00" */
-function columns(left: string, right: string, width: number): string {
+export function columns(left: string, right: string, width: number): string {
   const space = width - left.length - right.length
   if (space >= 1) return left + ' '.repeat(space) + right
   return `${left.slice(0, Math.max(0, width - right.length - 1))} ${right}`

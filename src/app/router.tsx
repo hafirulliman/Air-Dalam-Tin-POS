@@ -17,6 +17,7 @@ import { SettingsHub } from '@/features/settings/SettingsHub'
 import { UsersPage } from '@/features/settings/UsersPage'
 import { SampleDataPage } from '@/features/sample/SampleDataPage'
 import { SyncPage } from '@/features/sync/SyncPage'
+import { ShiftsPage } from '@/features/shifts/ShiftsPage'
 import { SplashScreen } from '@/features/auth/SplashScreen'
 import { homePathFor, useSession } from '@/store/session'
 
@@ -58,6 +59,7 @@ export function AppRoutes() {
         <Route index element={user ? <Navigate to={homePathFor(user.role)} replace /> : null} />
         <Route path="dashboard" element={<RequireRole roles={OWNER}><DashboardPage /></RequireRole>} />
         <Route path="pos" element={<RequireRole roles={ALL}><PosPage /></RequireRole>} />
+        <Route path="shifts" element={<RequireRole roles={ALL}><ShiftsPage /></RequireRole>} />
         <Route path="sales" element={<RequireRole roles={ALL}><SalesHistoryPage /></RequireRole>} />
         <Route path="sales/:id" element={<RequireRole roles={ALL}><TransactionDetailPage /></RequireRole>} />
         <Route path="products" element={<RequireRole roles={OWNER}><ProductsPage /></RequireRole>} />

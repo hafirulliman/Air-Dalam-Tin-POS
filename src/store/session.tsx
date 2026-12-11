@@ -11,6 +11,7 @@ import type { AppUser, Role } from '@/types'
 import { fetchProfile } from '@/data/api'
 import { isNetworkError, supabase } from '@/lib/supabase'
 import { loadCatalog, resetAppData } from './dataStore'
+import { resetShifts } from './shift'
 import { setLiveAuth, startLive, stopLive } from './live'
 
 const PROFILE_KEY = 'adt.profile.v1'
@@ -100,6 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else {
         stopLive()
         resetAppData()
+        resetShifts()
         setUser(null)
         setStatus('signedOut')
       }

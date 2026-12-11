@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import type { BusinessSettings, PrinterSettings, Transaction } from '@/types'
 import { PRINT_DOTS, encodeReceipt, imageToRaster } from './escpos'
-import { buildReceipt } from './receiptFormat'
+import { buildReceipt, type ReceiptLine } from './receiptFormat'
 import { BluetoothTransport, PreviewTransport, type PrinterTransport } from './transports'
 
 const SETTINGS_KEY = 'adt.printer.v1'
@@ -23,12 +23,14 @@ export const DEFAULT_PRINTER: PrinterSettings = {
 export interface PrintJob {
   id: string
   at: string
+  /** Receipt number, or a title such as "Shift #12 close report" */
   receiptNo: string
   bytes: Uint8Array
   transport: string
   ok: boolean
   error?: string
-  tx: Transaction
+  /** Exactly what was sent, for the on-screen viewer */
+  lines: ReceiptLine[]
   reprint: boolean
 }
 
@@ -105,7 +107,13 @@ async function logoFor(width: 58 | 80) {
 export async function printReceipt(tx: Transaction, business: BusinessSettings, opts: { reprint?: boolean } = {}): Promise<PrintJob> {
   const { settings } = state
   const lines = buildReceipt(tx, business, { paperWidth: settings.paperWidth, showLogo: settings.showLogo, reprint: opts.reprint })
-  const logo = settings.showLogo ? await logoFor(settings.paperWidth) : null
+  return printLines(lines, tx.receiptNo, { reprint: opts.reprint })
+}
+
+/** Prints any prepared lines (used by the close-shift report) */
+export async function printLines(lines: ReceiptLine[], title: string, opts: { reprint?: boolean } = {}): Promise<PrintJob> {
+  const { settings } = state
+  const logo = lines.some((l) => l.kind === 'logo') ? await logoFor(settings.paperWidth) : null
   const bytes = encodeReceipt(lines, { copies: settings.copies, cut: settings.cut, logo })
 
   let transport: PrinterTransport
@@ -119,11 +127,11 @@ export async function printReceipt(tx: Transaction, business: BusinessSettings, 
   const job: PrintJob = {
     id: crypto.randomUUID(),
     at: new Date().toISOString(),
-    receiptNo: tx.receiptNo,
+    receiptNo: title,
     bytes,
     transport: transport.name,
     ok: true,
-    tx,
+    lines,
     reprint: !!opts.reprint,
   }
   set({ busy: true })

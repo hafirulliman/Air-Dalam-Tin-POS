@@ -12,8 +12,9 @@
 import { useSyncExternalStore } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import { toBusiness, toCategory, toProduct, type BusinessRow, type CategoryRow, type ProductRow, type TransactionRow } from '@/data/mappers'
+import { toBusiness, toCategory, toProduct, toShift, type BusinessRow, type CategoryRow, type ProductRow, type ShiftRow, type TransactionRow } from '@/data/mappers'
 import { applyRemote, applyRemoteBusiness, loadCatalog } from './dataStore'
+import { applyRemoteShift, reloadShifts } from './shift'
 
 export type LiveStatus = 'off' | 'connecting' | 'live' | 'disconnected'
 
@@ -66,6 +67,7 @@ export function requestResync() {
   if (Date.now() - lastResync < 3000) return
   lastResync = Date.now()
   void loadCatalog()
+  reloadShifts()
   resyncListeners.forEach((l) => l())
 }
 
@@ -85,6 +87,10 @@ export function startLive() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, (p) => {
       if (p.eventType === 'DELETE') applyRemote('categories', null, (p.old as CategoryRow).id)
       else applyRemote('categories', toCategory(p.new as CategoryRow))
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'shifts' }, (p) => {
+      if (p.eventType !== 'DELETE') applyRemoteShift(toShift(p.new as ShiftRow))
+      else reloadShifts()
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'business_settings' }, (p) => {
       applyRemoteBusiness(toBusiness(p.new as BusinessRow))

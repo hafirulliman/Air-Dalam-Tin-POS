@@ -17,6 +17,7 @@ import { useTrainingMode } from '@/store/mode'
 import { printReceipt, usePrinter } from '@/features/printing/printer'
 import { SaleError, completeSale } from './saleService'
 import { useCurrentUser } from '@/store/session'
+import { loadShift } from '@/store/shift'
 import type { CartTotals } from './cartMath'
 
 /** Cash amounts a customer is likely to hand over */
@@ -98,6 +99,8 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
     } catch (e) {
       // Nothing was saved, so the same order can be tried again safely
       submitting.current = false
+      // The shift was closed on another device: show the Open shift screen
+      if (e instanceof SaleError && /No shift is open/.test(e.message)) void loadShift(training)
       toast({ tone: 'error', title: 'Sale not completed', description: e instanceof SaleError ? e.message : 'Something went wrong. Please try again.' })
     } finally {
       setProcessing(false)

@@ -1,6 +1,7 @@
 import {
   Boxes,
   ChartColumnBig,
+  Clock,
   LayoutDashboard,
   Menu,
   Package,
@@ -23,6 +24,7 @@ export const SIDEBAR_NAV: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['owner'] },
   { to: '/pos', label: 'POS', icon: ShoppingCart, roles: ['owner', 'cashier'] },
   { to: '/sales', label: 'Sales', icon: ReceiptText, roles: ['owner', 'cashier'] },
+  { to: '/shifts', label: 'Shifts', icon: Clock, roles: ['owner', 'cashier'] },
   { to: '/products', label: 'Products', icon: Package, roles: ['owner'] },
   { to: '/inventory', label: 'Stock', icon: Boxes, roles: ['owner'] },
   { to: '/reports', label: 'Reports', icon: ChartColumnBig, roles: ['owner'] },
@@ -41,6 +43,7 @@ export const BOTTOM_NAV: Record<Role, NavItem[]> = {
   cashier: [
     { to: '/pos', label: 'POS', icon: ShoppingCart, roles: ['cashier'] },
     { to: '/sales', label: 'Sales', icon: ReceiptText, roles: ['cashier'] },
+    { to: '/shifts', label: 'Shifts', icon: Clock, roles: ['cashier'] },
     { to: '/settings', label: 'More', icon: Menu, roles: ['cashier'] },
   ],
 }
@@ -52,6 +55,7 @@ export function titleForPath(pathname: string): string {
     ['/pos', 'Cashier Mode'],
     ['/sales/', 'Transaction'],
     ['/sales', 'Sales History'],
+    ['/shifts', 'Shifts'],
     ['/products', 'Products'],
     ['/categories', 'Categories'],
     ['/inventory', 'Inventory'],

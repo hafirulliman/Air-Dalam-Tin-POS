@@ -1,5 +1,5 @@
 /** Converts database rows (snake_case) into app objects (camelCase) and back */
-import type { AppUser, BusinessSettings, Category, PaymentMethod, Product, StockMovement, Transaction } from '@/types'
+import type { AppUser, BusinessSettings, Category, PaymentMethod, Product, Shift, ShiftReport, StockMovement, Transaction } from '@/types'
 import type { Database } from '@/types/database'
 
 type Tables = Database['public']['Tables']
@@ -11,6 +11,7 @@ export type TransactionRow = Tables['transactions']['Row'] & {
   transaction_items?: Tables['transaction_items']['Row'][]
 }
 export type MovementRow = Tables['stock_movements']['Row']
+export type ShiftRow = Tables['shifts']['Row']
 
 export function toProduct(r: ProductRow): Product {
   return {
@@ -114,5 +115,65 @@ export function toMovement(r: MovementRow): StockMovement {
     note: r.note ?? undefined,
     createdAt: r.created_at,
     byName: r.created_by_name,
+  }
+}
+
+export function toShift(r: ShiftRow): Shift {
+  return {
+    id: r.id,
+    shiftNo: r.shift_no,
+    isSample: r.is_sample,
+    status: r.status as Shift['status'],
+    openedAt: r.opened_at,
+    openedByName: r.opened_by_name,
+    openingCash: r.opening_cash,
+    closedAt: r.closed_at ?? undefined,
+    closedByName: r.closed_by_name ?? undefined,
+    countedCash: r.counted_cash ?? undefined,
+    note: r.note ?? undefined,
+  }
+}
+
+/** JSON returned by the database functions shift_summary() / close_shift() */
+interface ShiftReportJson {
+  shift: ShiftRow
+  sales: {
+    orders: number
+    items_sold: number
+    gross: number
+    discount: number
+    net: number
+    voided_orders: number
+    voided_total: number
+    late_uploads: number
+  }
+  payments: { method: string; label: string; orders: number; total: number }[]
+  items: { name: string; quantity: number; total: number }[]
+  cash: { opening: number; cash_sales: number; expected: number; counted: number | null; difference: number | null }
+}
+
+export function toShiftReport(raw: unknown): ShiftReport {
+  const j = raw as ShiftReportJson
+  return {
+    shift: toShift(j.shift),
+    sales: {
+      orders: j.sales.orders,
+      itemsSold: j.sales.items_sold,
+      gross: j.sales.gross,
+      discount: j.sales.discount,
+      net: j.sales.net,
+      voidedOrders: j.sales.voided_orders,
+      voidedTotal: j.sales.voided_total,
+      lateUploads: j.sales.late_uploads,
+    },
+    payments: j.payments.map((p) => ({ method: p.method as PaymentMethod, label: p.label, orders: p.orders, total: p.total })),
+    items: j.items,
+    cash: {
+      opening: j.cash.opening,
+      cashSales: j.cash.cash_sales,
+      expected: j.cash.expected,
+      counted: j.cash.counted ?? undefined,
+      difference: j.cash.difference ?? undefined,
+    },
   }
 }

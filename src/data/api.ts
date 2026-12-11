@@ -2,7 +2,7 @@
  * Every call to the Supabase database lives here.
  * Functions throw on failure; screens catch the error and show a message.
  */
-import type { BusinessSettings, Category, Discount, PaymentMethod, Product, StockMovementType, Transaction } from '@/types'
+import type { BusinessSettings, Category, Discount, PaymentMethod, Product, Shift, ShiftReport, StockMovementType, Transaction } from '@/types'
 import { supabase } from '@/lib/supabase'
 import {
   fromBusiness,
@@ -11,6 +11,8 @@ import {
   toCategory,
   toMovement,
   toProduct,
+  toShift,
+  toShiftReport,
   toTransaction,
   toUser,
   type TransactionRow,
@@ -210,4 +212,34 @@ export async function fetchMovements(productId?: string) {
   let q = supabase.from('stock_movements').select('*').order('created_at', { ascending: false }).limit(50)
   if (productId) q = q.eq('product_id', productId)
   return check(await q).map(toMovement)
+}
+
+/* ------------------------------ Shifts ----------------------------- */
+
+/** The shift that is open now (real or training), or null */
+export async function fetchOpenShift(sample: boolean): Promise<Shift | null> {
+  const row = maybe(
+    await supabase.from('shifts').select('*').eq('status', 'open').eq('is_sample', sample).maybeSingle(),
+  )
+  return row ? toShift(row) : null
+}
+
+export async function fetchShifts(sample: boolean, limit = 60): Promise<Shift[]> {
+  return check(
+    await supabase.from('shifts').select('*').eq('is_sample', sample).order('opened_at', { ascending: false }).limit(limit),
+  ).map(toShift)
+}
+
+export async function rpcOpenShift(openingCash: number, sample: boolean): Promise<string> {
+  return check(await supabase.rpc('open_shift', { p_opening_cash: openingCash, p_is_sample: sample }))
+}
+
+export async function rpcShiftSummary(shiftId: string): Promise<ShiftReport> {
+  return toShiftReport(check(await supabase.rpc('shift_summary', { p_shift_id: shiftId })))
+}
+
+export async function rpcCloseShift(shiftId: string, countedCash: number | undefined, note: string): Promise<ShiftReport> {
+  return toShiftReport(
+    check(await supabase.rpc('close_shift', { p_shift_id: shiftId, p_counted_cash: countedCash, p_note: note || undefined })),
+  )
 }

@@ -99,6 +99,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"shifts": {
+                  Row: {
+                    "closed_at": string | null,"closed_by": string | null,"closed_by_name": string | null,"counted_cash": number | null,"id": string,"is_sample": boolean,"note": string | null,"opened_at": string,"opened_by": string | null,"opened_by_name": string,"opening_cash": number,"shift_no": number,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"closed_by_name"?: string | null,"counted_cash"?: number | null,"id"?: string,"is_sample"?: boolean,"note"?: string | null,"opened_at"?: string,"opened_by"?: string | null,"opened_by_name"?: string,"opening_cash": number,"shift_no": number,"status"?: string
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"closed_by"?: string | null,"closed_by_name"?: string | null,"counted_cash"?: number | null,"id"?: string,"is_sample"?: boolean,"note"?: string | null,"opened_at"?: string,"opened_by"?: string | null,"opened_by_name"?: string,"opening_cash"?: number,"shift_no"?: number,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shifts_closed_by_fkey"
+      columns: ["closed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shifts_opened_by_fkey"
+      columns: ["opened_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"stock_movements": {
                   Row: {
                     "balance_after": number,"created_at": string,"created_by": string | null,"created_by_name": string,"id": string,"note": string | null,"product_id": string,"quantity": number,"transaction_id": string | null,"type": string
@@ -159,14 +185,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"receipt_no": string,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
+                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"receipt_no": string,"recorded_at": string,"shift_id": string | null,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"receipt_no": string,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"receipt_no": string,"recorded_at"?: string,"shift_id"?: string | null,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"receipt_no"?: string,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"receipt_no"?: string,"recorded_at"?: string,"shift_id"?: string | null,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -181,6 +207,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "payment_methods"
       referencedColumns: ["code"]
+    },{
+      foreignKeyName: "transactions_shift_id_fkey"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "transactions_voided_by_fkey"
       columns: ["voided_by"]
@@ -201,6 +233,9 @@ isOneToOne: false
 "business_today_start":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"close_shift":
+{ Args: { "p_counted_cash"?: number,"p_note"?: string,"p_shift_id": string }; Returns: Json
+                           },
 "complete_sale":
 { Args: { "p_cash_received"?: number,"p_client_ref": string,"p_created_at"?: string,"p_discount_type"?: string,"p_discount_value"?: number,"p_is_sample"?: boolean,"p_items": Json,"p_offline"?: boolean,"p_payment_method": string }; Returns: string
                            },
@@ -218,6 +253,12 @@ isOneToOne: false
                            },
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"open_shift":
+{ Args: { "p_is_sample"?: boolean,"p_opening_cash": number }; Returns: string
+                           },
+"shift_summary":
+{ Args: { "p_shift_id": string }; Returns: Json
                            },
 "void_sale":
 { Args: { "p_transaction_id": string }; Returns: undefined

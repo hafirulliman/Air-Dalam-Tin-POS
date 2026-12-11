@@ -124,3 +124,39 @@ export interface PrinterSettings {
   /** Cut paper after each receipt (printers without a cutter ignore it) */
   cut: boolean
 }
+
+export interface Shift {
+  id: string
+  /** Running number shown on the report (training shifts count separately) */
+  shiftNo: number
+  isSample: boolean
+  status: 'open' | 'closed'
+  openedAt: string
+  openedByName: string
+  /** Cash in the drawer when the shift opened (sen) */
+  openingCash: number
+  closedAt?: string
+  closedByName?: string
+  /** Cash counted at closing (sen), if the cashier entered it */
+  countedCash?: number
+  note?: string
+}
+
+/** Close-shift report, calculated by the database from the saved sales */
+export interface ShiftReport {
+  shift: Shift
+  sales: {
+    orders: number
+    itemsSold: number
+    gross: number
+    discount: number
+    net: number
+    voidedOrders: number
+    voidedTotal: number
+    /** Offline sales uploaded after the shift was closed */
+    lateUploads: number
+  }
+  payments: { method: PaymentMethod; label: string; orders: number; total: number }[]
+  items: { name: string; quantity: number; total: number }[]
+  cash: { opening: number; cashSales: number; expected: number; counted?: number; difference?: number }
+}

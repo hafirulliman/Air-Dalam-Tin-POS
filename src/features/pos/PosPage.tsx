@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronUp, SearchX } from 'lucide-react'
-import type { Product } from '@/types'
+import { ChevronUp, CloudOff, SearchX } from 'lucide-react'
+import type { Product, Shift } from '@/types'
 import { SearchInput } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { ChipTabs } from '@/components/ui/Segmented'
@@ -9,6 +9,11 @@ import { useToast } from '@/components/ui/Toast'
 import { formatRM } from '@/lib/format'
 import { useCart } from '@/store/cart'
 import { useAppData } from '@/store/dataStore'
+import { useBrowserOnline } from '@/store/connection'
+import { useCurrentShift } from '@/store/shift'
+import { CloseShiftDialog } from '@/features/shifts/CloseShiftDialog'
+import { OpenShiftPanel } from '@/features/shifts/OpenShiftPanel'
+import { ShiftBar } from '@/features/shifts/ShiftBar'
 import { CartPanel } from './CartPanel'
 import { CheckoutDialog } from './CheckoutDialog'
 import { DiscountDialog } from './DiscountDialog'
@@ -34,6 +39,15 @@ export function PosPage() {
   // Incremented on every open so the dialogs start fresh
   const [checkoutKey, setCheckoutKey] = useState(0)
   const [discountKey, setDiscountKey] = useState(0)
+  const shift = useCurrentShift()
+  const online = useBrowserOnline()
+  // Offline with no shift open: the cashier chose to keep selling anyway
+  const [offlineNoShift, setOfflineNoShift] = useState(false)
+  const sellingWithoutShift = !shift.shift && offlineNoShift && !online
+  // The shift being closed. Kept here (not in the shift bar) so the close
+  // report stays on screen after the shift is closed and the bar disappears.
+  const [closing, setClosing] = useState<{ shift: Shift; key: number } | null>(null)
+  const closeDialog = closing && <CloseShiftDialog key={closing.key} shift={closing.shift} open onClose={() => setClosing(null)} />
 
   const sellable = useMemo(() => products.filter((p) => p.active && !p.archived), [products])
   const visibleCategories = useMemo(
@@ -89,11 +103,31 @@ export function PosPage() {
       }} onIncrease={increase} className="h-full" />
   )
 
+  // A shift must be open before selling (see Open Shift). The close dialog sits
+  // at the same place in both cases, so it stays open with its report when
+  // the shift closes and this screen switches.
+  if (!shift.shift && !sellingWithoutShift) {
+    return (
+      <>
+        <OpenShiftPanel state={shift} sample={shift.sample} onSellOffline={() => setOfflineNoShift(true)} />
+        {closeDialog}
+      </>
+    )
+  }
+
   return (
+    <>
     <div className="flex h-full min-h-0">
       {/* Catalogue */}
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
+          {shift.shift ? (
+            <ShiftBar shift={shift.shift} fromCache={shift.fromCache} onClose={() => shift.shift && setClosing({ shift: shift.shift, key: Date.now() })} />
+          ) : (
+            <div className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-ink">
+              <CloudOff className="size-4 shrink-0" /> Selling offline without a shift. Open a shift as soon as the internet is back.
+            </div>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <ChipTabs
               ariaLabel="Categories"
@@ -154,5 +188,7 @@ export function PosPage() {
       />
       <CheckoutDialog key={`c${checkoutKey}`} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} totals={totals} />
     </div>
+    {closeDialog}
+    </>
   )
 }

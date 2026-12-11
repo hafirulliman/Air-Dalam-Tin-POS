@@ -9,7 +9,7 @@ import { Toggle } from '@/components/ui/Field'
 import { Segmented } from '@/components/ui/Segmented'
 import { Notice, PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
-import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
+import { ReceiptPaper, ReceiptPreview } from '@/features/printing/ReceiptPreview'
 import { toHex } from '@/features/printing/escpos'
 import { disconnectPrinter, pairBluetoothPrinter, printReceipt, updatePrinterSettings, usePrinter, type PrintJob } from '@/features/printing/printer'
 import { bluetoothSupported } from '@/features/printing/transports'
@@ -230,13 +230,11 @@ export function PrinterSettingsPage() {
               : 'This is exactly the text layout the printer receives.'}
           </p>
           <div className="rounded-2xl bg-panel p-4">
-            <ReceiptPreview
-              tx={openJob?.tx ?? sample}
-              business={business}
-              paperWidth={settings.paperWidth}
-              showLogo={settings.showLogo}
-              reprint={openJob?.reprint}
-            />
+            {openJob ? (
+              <ReceiptPaper lines={openJob.lines} paperWidth={settings.paperWidth} label={openJob.receiptNo} />
+            ) : (
+              <ReceiptPreview tx={sample} business={business} paperWidth={settings.paperWidth} showLogo={settings.showLogo} />
+            )}
           </div>
           {openJob && (
             <details className="mt-3 text-xs text-muted">

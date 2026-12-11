@@ -4,6 +4,7 @@ import {
   Boxes,
   ChartColumnBig,
   ChevronRight,
+  Clock,
   CloudUpload,
   Download,
   FlaskConical,
@@ -133,6 +134,7 @@ export function SettingsHub() {
         <Group
           title="Business"
           items={[
+            { to: '/shifts', label: 'Shifts', description: 'Open / close shift, close-shift reports', icon: Clock },
             { to: '/settings/business', label: 'Shop info', description: 'Name, address, receipt text', icon: Store },
             { to: '/products', label: 'Products', description: 'Menu, prices, photos', icon: Package },
             { to: '/categories', label: 'Categories', description: 'POS tabs and their order', icon: FolderTree },

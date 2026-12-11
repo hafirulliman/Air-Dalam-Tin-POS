@@ -1,6 +1,6 @@
 import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
 import { cn } from '@/lib/cn'
-import { buildReceipt } from './receiptFormat'
+import { buildReceipt, type ReceiptLine } from './receiptFormat'
 
 /**
  * On-screen thermal receipt. Paper is drawn at roughly real proportions
@@ -22,6 +22,21 @@ export function ReceiptPreview({
   className?: string
 }) {
   const lines = buildReceipt(tx, business, { paperWidth, showLogo, reprint })
+  return <ReceiptPaper lines={lines} paperWidth={paperWidth} label={`Receipt ${tx.receiptNo}`} className={className} />
+}
+
+/** Draws any list of printer lines (sales receipt, close-shift report…) on paper */
+export function ReceiptPaper({
+  lines,
+  paperWidth,
+  label,
+  className,
+}: {
+  lines: ReceiptLine[]
+  paperWidth: PaperWidth
+  label: string
+  className?: string
+}) {
   return (
     <div className={cn('mx-auto w-fit max-w-full overflow-x-auto', className)}>
       <div
@@ -35,7 +50,7 @@ export function ReceiptPreview({
         <pre
           className="m-0 leading-[1.35] whitespace-pre"
           style={{ fontSize: paperWidth === 58 ? 11.5 : 10.5 }}
-          aria-label={`Receipt ${tx.receiptNo}`}
+          aria-label={label}
         >
           {lines.map((l, i) => {
             if (l.kind === 'logo') {

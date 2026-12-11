@@ -38,6 +38,7 @@ before(async () => {
   const { data: list } = await admin.auth.admin.listUsers()
   for (const u of list.users) await admin.auth.admin.deleteUser(u.id)
   await admin.from('transactions').delete().not('id', 'is', null)
+  await admin.from('shifts').delete().not('id', 'is', null)
   await admin.from('products').update({ track_stock: false, stock: 0 }).not('id', 'is', null)
   ownerId = await makeUser('owner@test.local', 'Test Owner')
   cashierId = await makeUser('cashier@test.local', 'Test Cashier')
@@ -46,6 +47,11 @@ before(async () => {
   const { data } = await owner.from('products').select('*').order('name')
   product = data.find((p) => p.name === 'Peach Sparkle')
   stockProduct = data.find((p) => p.name === 'Choco Berry')
+  // Selling needs an open shift (one for real sales, one for training)
+  for (const sample of [false, true]) {
+    const { error } = await cashier.rpc('open_shift', { p_opening_cash: 10000, p_is_sample: sample })
+    if (error) throw error
+  }
 })
 
 after(async () => {
@@ -181,6 +187,10 @@ test('sample data can be generated and deleted without touching real sales', asy
   assert.equal(await real(), before)
   const { count } = await admin.from('transactions').select('*', { count: 'exact', head: true }).eq('is_sample', true)
   assert.equal(count, 0)
+  // Training shifts go too; open a new one for the next tests
+  const { count: shifts } = await admin.from('shifts').select('*', { count: 'exact', head: true }).eq('is_sample', true)
+  assert.equal(shifts, 0)
+  assert.ifError((await cashier.rpc('open_shift', { p_opening_cash: 0, p_is_sample: true })).error)
 })
 
 test('owner receives a Realtime event when the cashier completes a sale', async () => {
@@ -242,4 +252,80 @@ test('menu: 27 drinks for sale in 6 categories, old drinks archived not deleted'
   assert.equal(onSale.find((p) => p.name === 'Choco Berry').price, 1200)
   assert.equal(onSale.find((p) => p.name === 'Rootbeer Cloud').categories.name, 'Cloud')
   assert.ok(products.some((p) => p.name === 'Coconut' && p.archived), 'old drink kept but archived')
+})
+
+test('shifts: only one open at a time, and nobody writes shifts directly', async () => {
+  const again = await owner.rpc('open_shift', { p_opening_cash: 5000 })
+  assert.match(again.error.message, /already open/)
+  const bad = await cashier.rpc('open_shift', { p_opening_cash: -1, p_is_sample: true })
+  assert.match(bad.error.message, /opening cash/)
+  const ins = await cashier.from('shifts').insert({ shift_no: 99, opening_cash: 0 })
+  assert.ok(ins.error)
+  const { data: open } = await cashier.from('shifts').select('*').eq('status', 'open').eq('is_sample', false).single()
+  await cashier.from('shifts').update({ opening_cash: 1 }).eq('id', open.id)
+  const { data: still } = await admin.from('shifts').select('opening_cash').eq('id', open.id).single()
+  assert.equal(still.opening_cash, 10000)
+  const a = await anon.rpc('open_shift', { p_opening_cash: 0 })
+  assert.ok(a.error)
+})
+
+test('close shift: report is calculated from the saved sales; selling needs a new shift', async () => {
+  const { data: shift } = await cashier.from('shifts').select('*').eq('status', 'open').eq('is_sample', false).single()
+  // One more cash sale with a discount, so every total is exercised
+  const cashSale = await cashier.rpc('complete_sale', {
+    p_client_ref: randomUUID(), p_items: [{ product_id: product.id, quantity: 3 }], p_payment_method: 'cash',
+    p_cash_received: 10000, p_discount_type: 'amount', p_discount_value: 100,
+  })
+  assert.ifError(cashSale.error)
+
+  const { data: txs } = await admin.from('transactions').select('*, transaction_items(*)').eq('shift_id', shift.id)
+  const done = txs.filter((t) => t.status === 'completed')
+  const sum = (list, f) => list.reduce((s, t) => s + f(t), 0)
+  const cashTotal = sum(done.filter((t) => t.payment_method === 'cash'), (t) => t.total)
+
+  const close = await cashier.rpc('close_shift', { p_shift_id: shift.id, p_counted_cash: 10000 + cashTotal - 50, p_note: 'short 50 sen' })
+  assert.ifError(close.error)
+  const r = close.data
+  assert.equal(r.shift.status, 'closed')
+  assert.equal(r.shift.closed_by_name, 'Test Cashier')
+  assert.equal(r.sales.orders, done.length)
+  assert.equal(r.sales.net, sum(done, (t) => t.total))
+  assert.equal(r.sales.gross, sum(done, (t) => t.subtotal))
+  assert.equal(r.sales.discount, sum(done, (t) => t.discount))
+  assert.equal(r.sales.voided_orders, txs.length - done.length)
+  assert.equal(r.sales.items_sold, sum(done, (t) => sum(t.transaction_items, (i) => i.quantity)))
+  assert.equal(sum(r.payments, (p) => p.total), r.sales.net)
+  assert.equal(r.cash.opening, 10000)
+  assert.equal(r.cash.cash_sales, cashTotal)
+  assert.equal(r.cash.expected, 10000 + cashTotal)
+  assert.equal(r.cash.difference, -50)
+  assert.ok(!txs.some((t) => t.is_sample), 'training sales are never in a real shift')
+
+  // Closing twice returns the same report
+  const twice = await cashier.rpc('close_shift', { p_shift_id: shift.id, p_counted_cash: 1 })
+  assert.equal(twice.data.cash.counted, r.cash.counted)
+
+  // With no open shift, online sales are refused…
+  const refused = await cashier.rpc('complete_sale', {
+    p_client_ref: randomUUID(), p_items: [{ product_id: product.id, quantity: 1 }], p_payment_method: 'qr',
+  })
+  assert.match(refused.error.message, /No shift is open/)
+
+  // …but a sale made offline during the shift still lands in that shift
+  const during = new Date(new Date(r.shift.closed_at).getTime() - 1000).toISOString()
+  const late = await cashier.rpc('complete_sale', {
+    p_client_ref: randomUUID(), p_items: [{ product_id: product.id, quantity: 1 }], p_payment_method: 'qr',
+    p_offline: true, p_created_at: during,
+  })
+  assert.ifError(late.error)
+  const { data: lateTx } = await admin.from('transactions').select('shift_id').eq('id', late.data).single()
+  assert.equal(lateTx.shift_id, shift.id)
+  const after = await owner.rpc('shift_summary', { p_shift_id: shift.id })
+  assert.equal(after.data.sales.late_uploads, 1)
+  assert.equal(after.data.sales.orders, r.sales.orders + 1)
+
+  const next = await cashier.rpc('open_shift', { p_opening_cash: 5000 })
+  assert.ifError(next.error)
+  const { data: s2 } = await admin.from('shifts').select('shift_no').eq('id', next.data).single()
+  assert.equal(s2.shift_no, shift.shift_no + 1)
 })
