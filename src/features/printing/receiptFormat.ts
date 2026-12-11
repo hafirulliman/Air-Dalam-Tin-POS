@@ -144,3 +144,48 @@ export function buildRefundReceipt(
   lines.push({ text: '', kind: 'feed' })
   return lines
 }
+
+/**
+ * Order slip: what to make, for whoever prepares the drinks. Big order number,
+ * drinks and quantities, no prices.
+ */
+export function buildOrderSlip(
+  tx: Transaction,
+  business: BusinessSettings,
+  opts: { paperWidth: PaperWidth; reprint?: boolean },
+): ReceiptLine[] {
+  const w = CHARS_PER_LINE[opts.paperWidth]
+  const half = Math.floor(w / 2)
+  const lines: ReceiptLine[] = []
+  const divider = (): ReceiptLine => ({ text: '-'.repeat(w), kind: 'divider' })
+  const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
+    wrap(text, extra.large ? half : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
+  const row = (l: string, r: string, extra: Partial<ReceiptLine> = {}) => lines.push({ text: columns(l, r, w), ...extra })
+
+  center(business.name.toUpperCase(), { bold: true })
+  center('ORDER', { bold: true, large: true })
+  center(`#${tx.receiptNo}`, { bold: true, large: true })
+  if (opts.reprint) center('*** REPRINT ***', { bold: true })
+  if (tx.status === 'voided') center('*** VOIDED - DO NOT MAKE ***', { bold: true })
+  if (tx.isSample) center('*** TRAINING - NOT A SALE ***', { bold: true })
+  lines.push(divider())
+
+  const d = new Date(tx.createdAt)
+  const date = d.toLocaleDateString('en-MY', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const time = d.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
+  row('Date', `${date} ${time}`)
+  row('Cashier', tx.cashierName)
+  lines.push(divider())
+
+  for (const item of tx.items) {
+    // Large text is double width: half as many characters fit
+    wrap(`${item.quantity} x ${item.name}`, half).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, large: true }))
+    const refunded = item.refundedQty ?? 0
+    if (refunded > 0) lines.push({ text: `  (${refunded} refunded)` })
+  }
+  lines.push(divider())
+  const units = tx.items.reduce((s, i) => s + i.quantity, 0)
+  row('Total drinks', String(units), { bold: true })
+  lines.push({ text: '', kind: 'feed' })
+  return lines
+}

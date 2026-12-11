@@ -1,23 +1,23 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Calendar, Clock, FlaskConical, Printer, ReceiptText, Undo2, User } from 'lucide-react'
-import type { PaperWidth } from '@/types'
+import { ArrowLeft, Ban, Calendar, ClipboardList, Clock, FlaskConical, Printer, ReceiptText, Undo2, User } from 'lucide-react'
 import { Page } from '@/components/layout/AppShell'
 import { ProductImage } from '@/components/brand/DrinkCup'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
-import { Segmented } from '@/components/ui/Segmented'
+import { Menu } from '@/components/ui/Menu'
 import { EmptyState, KeyValue, Notice } from '@/components/ui/misc'
-import { ConfirmDialog } from '@/components/ui/Modal'
+import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { LoadError, LoadingLine } from '@/components/domain/DataNotices'
 import { useTransaction } from '@/data/useTransactions'
 import { voidSale } from '@/data/api'
 import { errorMessage } from '@/lib/supabase'
-import { printReceipt, usePrinter } from '@/features/printing/printer'
-import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
+import { printLines, printReceipt, usePrinter, type PrintJob } from '@/features/printing/printer'
+import { ReceiptPaper } from '@/features/printing/ReceiptPreview'
+import { buildOrderSlip } from '@/features/printing/receiptFormat'
 import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
@@ -29,9 +29,10 @@ export function TransactionDetailPage() {
   const { tx, loading, error, reload } = useTransaction(id)
   const products = useAppData((s) => s.products)
   const business = useAppData((s) => s.business)
-  const { settings: printer, busy: printing } = usePrinter()
+  const { settings: printer } = usePrinter()
   const { toast } = useToast()
-  const [paper, setPaper] = useState<PaperWidth>(printer.paperWidth)
+  // Test mode: show what would have printed
+  const [testSlip, setTestSlip] = useState<PrintJob | null>(null)
   const [confirmVoid, setConfirmVoid] = useState(false)
   const [refundKey, setRefundKey] = useState(0)
   const [refundOpen, setRefundOpen] = useState(false)
@@ -82,14 +83,16 @@ export function TransactionDetailPage() {
   const canRefund = tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
   const canVoid = isOwner && tx.status === 'completed' && refunds.length === 0
 
-  const reprint = async () => {
+  const reprint = async (kind: 'order' | 'receipt') => {
     try {
-      await printReceipt(tx, business, { reprint: true })
-      toast(
-        printer.mode === 'preview'
-          ? { tone: 'info', title: 'Test print only', description: 'Printer is in test mode. Nothing was printed; the receipt is shown here.' }
-          : { tone: 'success', title: 'Sent to printer' },
-      )
+      const job =
+        kind === 'receipt'
+          ? await printReceipt(tx, business, { reprint: true })
+          : await printLines(buildOrderSlip(tx, business, { paperWidth: printer.paperWidth, reprint: true }), `Order ${tx.receiptNo}`, {
+              reprint: true,
+            })
+      if (printer.mode === 'preview') setTestSlip(job)
+      else toast({ tone: 'success', title: kind === 'receipt' ? 'Receipt sent to printer' : 'Order slip sent to printer' })
     } catch (e) {
       toast({ tone: 'error', title: 'Could not print', description: e instanceof Error ? e.message : 'Printing failed.' })
     }
@@ -107,12 +110,45 @@ export function TransactionDetailPage() {
   }
 
   return (
-    <Page className="space-y-5">
-      <Link to="/sales" className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex">
-        <ArrowLeft className="size-4" /> Sales history
-      </Link>
+    <Page className="max-w-3xl">
+      <div className="mb-4 flex items-center gap-2">
+        <Link to="/sales" className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-text md:inline-flex">
+          <ArrowLeft className="size-4" /> Sales history
+        </Link>
+        <div className="flex-1" />
+        {canRefund && (
+          <Button
+            variant="danger"
+            size="sm"
+            icon={<Undo2 className="size-4" />}
+            onClick={() => {
+              setRefundKey((k) => k + 1)
+              setRefundOpen(true)
+            }}
+          >
+            Refund
+          </Button>
+        )}
+        <Menu
+          label="More options"
+          items={[
+            {
+              label: 'Reprint Order',
+              description: 'Order slip: drinks to make, no prices',
+              icon: <ClipboardList className="size-4" />,
+              onSelect: () => void reprint('order'),
+            },
+            {
+              label: 'Reprint Receipt',
+              description: 'Customer receipt with prices',
+              icon: <Printer className="size-4" />,
+              onSelect: () => void reprint('receipt'),
+            },
+          ]}
+        />
+      </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
         <div className="min-w-0 space-y-4">
           <Card className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -223,55 +259,32 @@ export function TransactionDetailPage() {
           </Card>
         </div>
 
-        <Card className="h-fit p-5 lg:w-[400px]">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-[15px] font-semibold text-text">Receipt preview</h2>
-            <Segmented
-              ariaLabel="Paper width"
-              value={String(paper) as '58' | '80'}
-              onChange={(v) => setPaper(Number(v) as PaperWidth)}
-              options={[
-                { value: '58', label: '58mm' },
-                { value: '80', label: '80mm' },
-              ]}
-            />
-          </div>
-          <div className="rounded-2xl bg-panel p-4">
-            <ReceiptPreview tx={tx} business={business} paperWidth={paper} showLogo={printer.showLogo} reprint />
-          </div>
-          <Button variant="secondary" block className="mt-4" icon={<Printer className="size-4" />} loading={printing} onClick={() => void reprint()}>
-            {printer.mode === 'preview' ? 'Reprint (test mode)' : 'Reprint receipt'}
-          </Button>
-          {printer.mode === 'preview' && (
-            <p className="mt-2 text-center text-[11px] text-subtle">Printer is in test mode: nothing is sent to a printer.</p>
-          )}
-          {canRefund && (
-            <Button
-              variant="danger"
-              block
-              className="mt-2"
-              icon={<Undo2 className="size-4" />}
-              onClick={() => {
-                setRefundKey((k) => k + 1)
-                setRefundOpen(true)
-              }}
-            >
-              Refund drinks
-            </Button>
-          )}
-          {canVoid && (
-            <Button variant="ghost" block className="mt-2 text-danger-ink" icon={<Ban className="size-4" />} onClick={() => setConfirmVoid(true)}>
+        {canVoid && (
+          <div className="mt-5 text-center">
+            <Button variant="ghost" className="text-danger-ink" icon={<Ban className="size-4" />} onClick={() => setConfirmVoid(true)}>
               Void this sale
             </Button>
-          )}
-          {canVoid ? (
-            <p className="mt-2 text-center text-[11px] text-subtle">
+            <p className="mt-1 text-[11px] text-subtle">
               <b>Refund</b> gives money back for some or all drinks. <b>Void</b> cancels a sale entered by mistake (no refunds yet).
             </p>
-          ) : (
-            canRefund && <p className="mt-2 text-center text-[11px] text-subtle">Refund gives money back for some or all drinks.</p>
-          )}
-        </Card>
+          </div>
+        )}
+        {printer.mode === 'preview' && (
+          <p className="mt-4 text-center text-[11px] text-subtle">Printer is in test mode: reprints are shown on screen, nothing is sent to a printer.</p>
+        )}
+        <Modal
+          open={!!testSlip}
+          onClose={() => setTestSlip(null)}
+          title="Test print only"
+          description="The printer is in test mode, so nothing was printed. This is what would print."
+          footer={
+            <Button variant="secondary" block onClick={() => setTestSlip(null)}>
+              Done
+            </Button>
+          }
+        >
+          {testSlip && <ReceiptPaper lines={testSlip.lines} paperWidth={printer.paperWidth} label={testSlip.receiptNo} />}
+        </Modal>
         <RefundDialog key={refundKey} tx={tx} open={refundOpen} onClose={() => setRefundOpen(false)} onDone={reload} />
         <ConfirmDialog
           open={confirmVoid}
