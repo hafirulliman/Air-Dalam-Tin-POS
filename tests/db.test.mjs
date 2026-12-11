@@ -44,8 +44,8 @@ before(async () => {
   await owner.auth.signInWithPassword({ email: 'owner@test.local', password: 'test-password-123' })
   await cashier.auth.signInWithPassword({ email: 'cashier@test.local', password: 'test-password-123' })
   const { data } = await owner.from('products').select('*').order('name')
-  product = data.find((p) => p.name === 'Tea Sparkle')
-  stockProduct = data.find((p) => p.name === 'Choc Ovaltine')
+  product = data.find((p) => p.name === 'Peach Sparkle')
+  stockProduct = data.find((p) => p.name === 'Choco Berry')
 })
 
 after(async () => {
@@ -231,4 +231,15 @@ test('sample sales do not use up real receipt numbers', async () => {
   const b = await sale(false)
   assert.match(t, /^TEST-/)
   assert.equal(num(b), num(a) + 1, `real receipts must be consecutive (${a} → ${b})`)
+})
+
+test('menu: 27 drinks for sale in 6 categories, old drinks archived not deleted', async () => {
+  const { data: products } = await admin.from('products').select('name, price, archived, active, categories(name)')
+  const onSale = products.filter((p) => !p.archived && p.active)
+  assert.equal(onSale.length, 27)
+  const cats = new Set(onSale.map((p) => p.categories.name))
+  assert.deepEqual([...cats].sort(), ['Cloud', 'Milky', 'Sparkle', 'Tea', 'Yakult', 'Yogurt'])
+  assert.equal(onSale.find((p) => p.name === 'Choco Berry').price, 1200)
+  assert.equal(onSale.find((p) => p.name === 'Rootbeer Cloud').categories.name, 'Cloud')
+  assert.ok(products.some((p) => p.name === 'Coconut' && p.archived), 'old drink kept but archived')
 })
