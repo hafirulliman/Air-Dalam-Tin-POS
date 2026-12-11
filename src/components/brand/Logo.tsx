@@ -1,14 +1,14 @@
 import { cn } from '@/lib/cn'
 
-/** The mascot's head on its blue tile (app icon style) */
+/** The full mascot, no background. Size it by height (e.g. h-10); width follows. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <img
-      src="/brand/mark.webp"
+      src="/brand/mascot-small.webp"
       alt=""
       aria-hidden
       draggable={false}
-      className={cn('size-10 shrink-0 rounded-xl bg-[#6aa6bd] object-cover select-none', className)}
+      className={cn('h-10 w-auto shrink-0 select-none', className)}
     />
   )
 }
@@ -21,8 +21,8 @@ export function Mascot({ className }: { className?: string }) {
 export function Logo({ compact, className }: { compact?: boolean; className?: string }) {
   if (compact) return <LogoMark className={className} />
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <LogoMark />
+    <div className={cn('flex items-center gap-2', className)}>
+      <LogoMark className="h-11" />
       <div className="leading-none">
         <div className="text-[19px] font-extrabold tracking-tight text-text italic">
           Air Dalam <span className="text-brand-ink">Tin</span>

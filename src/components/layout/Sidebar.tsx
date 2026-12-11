@@ -24,7 +24,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
       )}
     >
       <div className={cn('flex h-[72px] items-center px-5', wide ? 'xl:px-5' : 'justify-center px-0')}>
-        <Logo compact className={cn(wide && 'xl:hidden')} />
+        <Logo compact className={cn('h-11', wide && 'xl:hidden')} />
         {wide && <Logo className="hidden xl:flex" />}
       </div>
 

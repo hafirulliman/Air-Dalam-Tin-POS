@@ -87,7 +87,7 @@ export function SettingsHub() {
   return (
     <Page className="max-w-2xl space-y-6">
       <Card className="flex items-center gap-4 p-5">
-        <Logo compact className="size-14" />
+        <Logo compact className="h-20" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-base font-semibold text-text">{business.name}</div>
           <div className="text-xs text-muted">POS System · v{__APP_VERSION__}</div>

@@ -64,7 +64,7 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
             <ChevronLeft className="size-5" />
           </IconButton>
         ) : (
-          <LogoMark className="size-9 md:hidden" />
+          <LogoMark className="h-10 md:hidden" />
         )}
 
         <IconButton label="Toggle sidebar" onClick={onToggleSidebar} className="hidden -ml-2 xl:inline-flex">
