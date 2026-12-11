@@ -2,7 +2,7 @@ import { ProductImage } from '@/components/brand/DrinkCup'
 import { EmptyState } from '@/components/ui/misc'
 import type { ProductStat } from '@/lib/analytics'
 import { formatNumber, formatRM } from '@/lib/format'
-import { useAppData } from '@/store/demoStore'
+import { useAppData } from '@/store/dataStore'
 import { Trophy } from 'lucide-react'
 
 /** Ranked best-sellers with a thin magnitude bar (single series → one colour) */

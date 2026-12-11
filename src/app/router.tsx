@@ -15,11 +15,15 @@ import { BusinessSettingsPage } from '@/features/settings/BusinessSettingsPage'
 import { PrinterSettingsPage } from '@/features/settings/PrinterSettingsPage'
 import { SettingsHub } from '@/features/settings/SettingsHub'
 import { UsersPage } from '@/features/settings/UsersPage'
+import { SampleDataPage } from '@/features/sample/SampleDataPage'
+import { SyncPage } from '@/features/sync/SyncPage'
+import { SplashScreen } from '@/features/auth/SplashScreen'
 import { homePathFor, useSession } from '@/store/session'
 
 /**
  * Hides pages a role may not open. This is only for a tidy interface — the
- * real protection (database Row Level Security) is added in Phase 2.
+ * real protection is the database's Row Level Security, which refuses the
+ * data no matter what the browser does.
  */
 function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
   const { user } = useSession()
@@ -39,7 +43,8 @@ const OWNER: Role[] = ['owner']
 const ALL: Role[] = ['owner', 'cashier']
 
 export function AppRoutes() {
-  const { user } = useSession()
+  const { user, status } = useSession()
+  if (status === 'loading') return <SplashScreen />
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to={homePathFor(user.role)} replace /> : <LoginPage />} />
@@ -63,6 +68,8 @@ export function AppRoutes() {
         <Route path="settings/printer" element={<RequireRole roles={ALL}><PrinterSettingsPage /></RequireRole>} />
         <Route path="settings/users" element={<RequireRole roles={OWNER}><UsersPage /></RequireRole>} />
         <Route path="settings/business" element={<RequireRole roles={OWNER}><BusinessSettingsPage /></RequireRole>} />
+        <Route path="settings/sample-data" element={<RequireRole roles={OWNER}><SampleDataPage /></RequireRole>} />
+        <Route path="sync" element={<RequireRole roles={ALL}><SyncPage /></RequireRole>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

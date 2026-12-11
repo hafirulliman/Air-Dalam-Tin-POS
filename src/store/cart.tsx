@@ -3,7 +3,7 @@
  *
  * Saved to this device's storage after every change, so an unfinished order
  * survives a page reload, an accidental tab close or a dead battery.
- * (This part is real and already works in Phase 1.)
+ * (Only the unfinished order is kept here; sales are saved in the database.)
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Discount } from '@/types'

@@ -10,17 +10,18 @@ import { StatCard } from '@/components/domain/StatCard'
 import { TopProducts } from '@/components/domain/TopProducts'
 import { TransactionRow } from '@/components/domain/TransactionRow'
 import { Card, CardHeader } from '@/components/ui/Card'
-import { Delta, EmptyState, Notice } from '@/components/ui/misc'
+import { Delta, EmptyState } from '@/components/ui/misc'
+import { DataSourceNotice, LoadError, LoadingLine } from '@/components/domain/DataNotices'
+import { useSalesWithComparison } from '@/data/useTransactions'
 import { changeVsPrevious, filterSales, summarize } from '@/lib/analytics'
 import { PAYMENT_LABELS, PAYMENT_ORDER, formatNumber, formatRM } from '@/lib/format'
-import { APP_STARTED_AT, useAppData } from '@/store/demoStore'
 import { useCurrentUser } from '@/store/session'
 
 export function DashboardPage() {
   const user = useCurrentUser()
-  const transactions = useAppData((s) => s.transactions)
   const filter = useRangeFilter('today')
   const { range } = filter
+  const { transactions, loading, error, reload, liveIds } = useSalesWithComparison(range)
 
   const summary = useMemo(() => summarize(transactions, range), [transactions, range])
   const deltas = useMemo(
@@ -49,10 +50,9 @@ export function DashboardPage() {
 
       <DateRangeFilter {...filter} />
 
-      <Notice>
-        Showing <b>sample sales</b>. Sales you complete on the POS in this browser appear here instantly. Live sync between
-        the cashier tablet and your phone is connected in Phase 4.
-      </Notice>
+      <DataSourceNotice empty={!loading && !error && summary.orders === 0} canManage />
+      {error && <LoadError message={error} onRetry={reload} />}
+      {loading && transactions.length === 0 && <LoadingLine label="Loading sales…" />}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -150,7 +150,7 @@ export function DashboardPage() {
                   key={t.id}
                   tx={t}
                   showDate={range.bucket === 'day'}
-                  highlight={new Date(t.createdAt).getTime() > APP_STARTED_AT}
+                  highlight={liveIds.has(t.id)}
                 />
               ))
             )}

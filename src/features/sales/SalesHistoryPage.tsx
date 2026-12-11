@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
-import { Download, ReceiptText } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { CloudOff, Download, ReceiptText } from 'lucide-react'
 import type { PaymentMethod } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { DateRangeFilter, useRangeFilter } from '@/components/domain/DateRangeFilter'
@@ -10,11 +11,13 @@ import { Card } from '@/components/ui/Card'
 import { SearchInput } from '@/components/ui/Field'
 import { ChipTabs } from '@/components/ui/Segmented'
 import { EmptyState, Notice, PageHeader } from '@/components/ui/misc'
+import { DataSourceNotice, LoadError, LoadingLine } from '@/components/domain/DataNotices'
+import { useTransactions } from '@/data/useTransactions'
+import { useOutbox } from '@/store/outbox'
+import { useTrainingMode } from '@/store/mode'
 import { useToast } from '@/components/ui/Toast'
-import { inRange } from '@/lib/analytics'
 import { resolveRange } from '@/lib/dates'
 import { PAYMENT_LABELS, PAYMENT_ORDER, formatDate, formatNumber, formatRM } from '@/lib/format'
-import { APP_STARTED_AT, useAppData } from '@/store/demoStore'
 import { useCurrentUser } from '@/store/session'
 import { exportTransactionsCSV } from './salesCsv'
 
@@ -23,29 +26,31 @@ const PAGE_SIZE = 40
 export function SalesHistoryPage() {
   const user = useCurrentUser()
   const isOwner = user.role === 'owner'
-  const transactions = useAppData((s) => s.transactions)
   const filter = useRangeFilter('today')
+  const training = useTrainingMode()
+  const outbox = useOutbox()
   const { toast } = useToast()
   const [query, setQuery] = useState('')
   const [payment, setPayment] = useState<'all' | PaymentMethod>('all')
   const [limit, setLimit] = useState(PAGE_SIZE)
 
-  // Cashiers may only see today's sales
-  const permitted = useMemo(
-    () => (isOwner ? transactions : transactions.filter((t) => inRange(t, resolveRange('today')))),
-    [transactions, isOwner],
-  )
+  // Search on the server after typing stops for a moment
+  const q = query.trim().replace(/^#/, '')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(q), 350)
+    return () => clearTimeout(t)
+  }, [q])
 
-  const q = query.trim().toLowerCase().replace(/^#/, '')
+  // Cashiers only see today's sales (the database enforces this too)
+  const range = isOwner ? filter.range : resolveRange('today')
+  const { transactions, loading, error, reload, liveIds } = useTransactions(range, { search })
+  // Sales taken offline on this device that are still waiting to upload
+  const queued = outbox.filter((o) => o.preview.isSample === training)
+
   const filtered = useMemo(
-    () =>
-      permitted.filter(
-        (t) =>
-          // A receipt search looks across all dates you are allowed to see
-          (q ? t.receiptNo.toLowerCase().includes(q) : !isOwner || inRange(t, filter.range)) &&
-          (payment === 'all' || t.paymentMethod === payment),
-      ),
-    [permitted, q, isOwner, filter.range, payment],
+    () => transactions.filter((t) => payment === 'all' || t.paymentMethod === payment),
+    [transactions, payment],
   )
 
   const completed = filtered.filter((t) => t.status === 'completed')
@@ -69,7 +74,7 @@ export function SalesHistoryPage() {
 
   const exportCsv = () => {
     if (!filtered.length) return
-    exportTransactionsCSV(filtered, q ? `search-${q}` : filter.range.label)
+    exportTransactionsCSV(filtered, `${training ? 'sample-' : ''}${search ? `search-${search}` : filter.range.label}`)
     toast({ tone: 'success', title: 'CSV downloaded', description: `${formatNumber(filtered.length)} transactions exported.` })
   }
 
@@ -117,18 +122,52 @@ export function SalesHistoryPage() {
       </div>
 
       {!isOwner && <Notice>As a cashier you can view today’s sales only. The owner can see the full history.</Notice>}
+      <DataSourceNotice empty={!loading && !error && transactions.length === 0 && !search} canManage={isOwner} />
+      {error && <LoadError message={error} onRetry={reload} />}
+
+      {queued.length > 0 && (
+        <Card className="border-warning/40">
+          <div className="flex items-start gap-3 p-4">
+            <CloudOff className="mt-0.5 size-5 shrink-0 text-warning" />
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-semibold">
+                {queued.length} sale{queued.length > 1 ? 's' : ''} saved on this device, not uploaded yet
+              </p>
+              <p className="text-muted">
+                They are not in the database or the reports until the upload finishes. Keep this device and the app until they upload.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {queued.map((o) => (
+                  <li key={o.request.clientRef} className="flex justify-between gap-3 tabular">
+                    <span className="truncate">
+                      {o.preview.receiptNo} · {formatDate(o.preview.createdAt, { hour: 'numeric', minute: '2-digit' })}
+                      {o.state === 'failed' && <span className="ml-2 text-danger">needs attention</span>}
+                    </span>
+                    <span>{formatRM(o.preview.total)}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/sync" className="mt-2 inline-block font-medium text-brand-ink hover:underline">
+                Open the upload queue
+              </Link>
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
         <span className="text-muted">
           <b className="text-text tabular">{formatNumber(filtered.length)}</b> transactions
-          {q ? ' matching your search (all dates)' : isOwner ? ` · ${filter.range.label}` : ' · Today'}
+          {search ? ' matching your search (all dates)' : isOwner ? ` · ${filter.range.label}` : ' · Today'}
         </span>
         <span className="text-muted">
           Revenue <b className="text-text tabular">{formatRM(revenue)}</b>
         </span>
       </div>
 
-      {filtered.length === 0 ? (
+      {loading && transactions.length === 0 ? (
+        <LoadingLine />
+      ) : filtered.length === 0 ? (
         <Card>
           <EmptyState icon={<ReceiptText />} title="No transactions found" description="Try a different date range, payment method or receipt number." />
         </Card>
@@ -142,7 +181,7 @@ export function SalesHistoryPage() {
               </div>
               <Card className="divide-y divide-line overflow-hidden">
                 {g.items.map((t) => (
-                  <TransactionRow key={t.id} tx={t} highlight={new Date(t.createdAt).getTime() > APP_STARTED_AT} />
+                  <TransactionRow key={t.id} tx={t} highlight={liveIds.has(t.id)} />
                 ))}
               </Card>
             </section>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Clock, Printer, ReceiptText, User } from 'lucide-react'
+import { ArrowLeft, Ban, Calendar, Clock, FlaskConical, Printer, ReceiptText, User } from 'lucide-react'
 import type { PaperWidth } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { ProductImage } from '@/components/brand/DrinkCup'
@@ -9,33 +9,55 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Segmented } from '@/components/ui/Segmented'
-import { EmptyState, KeyValue } from '@/components/ui/misc'
+import { EmptyState, KeyValue, Notice } from '@/components/ui/misc'
+import { ConfirmDialog } from '@/components/ui/Modal'
+import { useToast } from '@/components/ui/Toast'
+import { LoadError, LoadingLine } from '@/components/domain/DataNotices'
+import { useTransaction } from '@/data/useTransactions'
+import { voidSale } from '@/data/api'
+import { errorMessage } from '@/lib/supabase'
+import { printReceipt, usePrinter } from '@/features/printing/printer'
 import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
-import { inRange } from '@/lib/analytics'
-import { resolveRange } from '@/lib/dates'
 import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
-import { useAppData } from '@/store/demoStore'
+import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
 
 export function TransactionDetailPage() {
   const { id } = useParams()
   const user = useCurrentUser()
-  const tx = useAppData((s) => s.transactions.find((t) => t.id === id))
+  const { tx, loading, error, reload } = useTransaction(id)
   const products = useAppData((s) => s.products)
   const business = useAppData((s) => s.business)
-  const printer = useAppData((s) => s.printer)
+  const { settings: printer, busy: printing } = usePrinter()
+  const { toast } = useToast()
   const [paper, setPaper] = useState<PaperWidth>(printer.paperWidth)
+  const [confirmVoid, setConfirmVoid] = useState(false)
+  const isOwner = user.role === 'owner'
 
-  const allowed = tx && (user.role === 'owner' || inRange(tx, resolveRange('today')))
+  if (loading && !tx) {
+    return (
+      <Page>
+        <LoadingLine label="Loading transaction…" />
+      </Page>
+    )
+  }
+  if (error && !tx) {
+    return (
+      <Page>
+        <LoadError message={error} onRetry={reload} />
+      </Page>
+    )
+  }
 
-  if (!tx || !allowed) {
+  // Cashiers can't read older sales: the database returns nothing for them
+  if (!tx) {
     return (
       <Page>
         <Card>
           <EmptyState
             icon={<ReceiptText />}
-            title={tx ? 'Not available' : 'Transaction not found'}
-            description={tx ? 'Cashiers can only open today’s transactions.' : 'It may have been removed, or the link is wrong.'}
+            title="Transaction not found"
+            description={isOwner ? 'It may have been removed, or the link is wrong.' : 'Cashiers can only open today’s transactions.'}
             action={
               <Link to="/sales">
                 <Button variant="secondary">Back to sales</Button>
@@ -50,6 +72,30 @@ export function TransactionDetailPage() {
   const PayIcon = PAYMENT_ICONS[tx.paymentMethod]
   const byId = new Map(products.map((p) => [p.id, p]))
   const units = tx.items.reduce((s, i) => s + i.quantity, 0)
+
+  const reprint = async () => {
+    try {
+      await printReceipt(tx, business, { reprint: true })
+      toast(
+        printer.mode === 'preview'
+          ? { tone: 'info', title: 'Test print only', description: 'Printer is in test mode. Nothing was printed; the receipt is shown here.' }
+          : { tone: 'success', title: 'Sent to printer' },
+      )
+    } catch (e) {
+      toast({ tone: 'error', title: 'Could not print', description: e instanceof Error ? e.message : 'Printing failed.' })
+    }
+  }
+
+  const doVoid = async () => {
+    setConfirmVoid(false)
+    try {
+      await voidSale(tx.id)
+      toast({ tone: 'success', title: 'Sale voided', description: tx.isSample ? 'Sample sale voided.' : 'Stock for these items was put back.' })
+      reload()
+    } catch (e) {
+      toast({ tone: 'error', title: 'Could not void', description: errorMessage(e) })
+    }
+  }
 
   return (
     <Page className="space-y-5">
@@ -67,6 +113,12 @@ export function TransactionDetailPage() {
                   <Badge tone={tx.status === 'completed' ? 'success' : 'danger'}>{tx.status === 'completed' ? 'Completed' : 'Voided'}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-muted">{units} items</p>
+                {tx.isSample && (
+                  <Badge tone="warning" className="mt-2">
+                    <FlaskConical className="size-3" /> Sample sale (training)
+                  </Badge>
+                )}
+                {tx.syncedLate && <p className="mt-1 text-xs text-subtle">Recorded offline, uploaded later.</p>}
               </div>
               <div className="flex w-full items-baseline justify-between sm:block sm:w-auto sm:text-right">
                 <div className="text-xs text-muted">Total</div>
@@ -89,6 +141,10 @@ export function TransactionDetailPage() {
               ))}
             </dl>
           </Card>
+
+          {tx.status === 'voided' && (
+            <Notice tone="warning">This sale was voided. It is not counted in sales totals or reports.</Notice>
+          )}
 
           <Card>
             <CardHeader title="Products purchased" subtitle={`${tx.items.length} product${tx.items.length === 1 ? '' : 's'}`} />
@@ -141,11 +197,26 @@ export function TransactionDetailPage() {
           <div className="rounded-2xl bg-panel p-4">
             <ReceiptPreview tx={tx} business={business} paperWidth={paper} showLogo={printer.showLogo} reprint />
           </div>
-          <Button variant="secondary" block className="mt-4" icon={<Printer className="size-4" />} disabled>
-            Reprint receipt
+          <Button variant="secondary" block className="mt-4" icon={<Printer className="size-4" />} loading={printing} onClick={() => void reprint()}>
+            {printer.mode === 'preview' ? 'Reprint (test mode)' : 'Reprint receipt'}
           </Button>
-          <p className="mt-2 text-center text-[11px] text-subtle">Printing is connected in Phase 5.</p>
+          {printer.mode === 'preview' && (
+            <p className="mt-2 text-center text-[11px] text-subtle">Printer is in test mode: nothing is sent to a printer.</p>
+          )}
+          {isOwner && tx.status === 'completed' && (
+            <Button variant="ghost" block className="mt-2 text-danger-ink" icon={<Ban className="size-4" />} onClick={() => setConfirmVoid(true)}>
+              Void this sale
+            </Button>
+          )}
         </Card>
+        <ConfirmDialog
+          open={confirmVoid}
+          title={`Void #${tx.receiptNo}?`}
+          message="The sale stays in the history marked as voided, but is removed from totals and reports. Stock is put back. This cannot be undone."
+          confirmLabel="Void sale"
+          onConfirm={() => void doVoid()}
+          onClose={() => setConfirmVoid(false)}
+        />
       </div>
     </Page>
   )

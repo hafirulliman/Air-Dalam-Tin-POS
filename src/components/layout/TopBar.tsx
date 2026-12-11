@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, LogOut, Maximize, Minimize, PanelLeft } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ChevronLeft, FlaskConical, LayoutDashboard, LogOut, Maximize, Minimize, PanelLeft, ShoppingCart } from 'lucide-react'
 import { LogoMark } from '@/components/brand/Logo'
-import { Badge } from '@/components/ui/Badge'
 import { IconButton } from '@/components/ui/Button'
+import { cn } from '@/lib/cn'
+import { useTrainingMode } from '@/store/mode'
 import { useCurrentUser, useSession } from '@/store/session'
 import { ConnectionStatus } from './ConnectionStatus'
 import { titleForPath } from './navigation'
@@ -36,7 +37,7 @@ function useFullscreen() {
 function backTarget(pathname: string): string | null {
   if (/^\/sales\/.+/.test(pathname)) return '/sales'
   if (/^\/settings\/.+/.test(pathname)) return '/settings'
-  if (['/categories', '/inventory', '/reports', '/pos'].includes(pathname)) return '/settings'
+  if (['/categories', '/inventory', '/sync'].includes(pathname)) return '/settings'
   return null
 }
 
@@ -49,7 +50,10 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const fs = useFullscreen()
   const title = titleForPath(pathname)
   const back = backTarget(pathname)
-  const mode = user.role === 'cashier' ? 'Cashier Mode' : pathname.startsWith('/pos') ? 'Cashier Mode · Owner' : 'Owner'
+  const training = useTrainingMode()
+  const isOwner = user.role === 'owner'
+  const inPos = pathname.startsWith('/pos')
+  const mode = !isOwner ? 'Cashier Mode' : inPos ? 'Cashier Mode' : 'Owner Mode'
 
   return (
     <header className="safe-top shrink-0 border-b border-line bg-canvas/80 backdrop-blur">
@@ -75,11 +79,8 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
             <span className="hidden items-center gap-3 md:flex">
               <ConnectionStatus />
               <span className="h-4 w-px bg-line" />
-              <span className="text-sm font-medium text-text">{mode}</span>
+              {isOwner ? <ModeSwitch inPos={inPos} /> : <span className="text-sm font-medium text-text">{mode}</span>}
             </span>
-            <Badge tone="warning" className="hidden sm:inline-flex">
-              Sample data
-            </Badge>
           </div>
         </div>
 
@@ -101,12 +102,42 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
               <div className="text-xs font-semibold text-text">{user.name}</div>
               <div className="text-[10px] text-subtle capitalize">{user.role}</div>
             </div>
-            <IconButton label="Sign out" size="sm" onClick={signOut}>
+            <IconButton label="Sign out" size="sm" onClick={() => void signOut()}>
               <LogOut className="size-4" />
             </IconButton>
           </div>
         </div>
       </div>
+      {training && (
+        <div className="flex items-center justify-center gap-2 bg-warning px-3 py-1.5 text-center text-xs font-semibold text-canvas">
+          <FlaskConical className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            TRAINING MODE — sales are TEST sales, not real.{' '}
+            <Link to={isOwner ? '/settings/sample-data' : '/settings'} className="underline">
+              Turn off
+            </Link>
+          </span>
+        </div>
+      )}
     </header>
+  )
+}
+
+/** Owner: one tap between the dashboard and the cashier screen */
+function ModeSwitch({ inPos }: { inPos: boolean }) {
+  const item = (active: boolean) =>
+    cn(
+      'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors',
+      active ? 'bg-brand text-white' : 'text-muted hover:text-text',
+    )
+  return (
+    <div className="inline-flex rounded-xl border border-line bg-card p-0.5" role="group" aria-label="Mode">
+      <Link to="/dashboard" className={item(!inPos)} aria-current={!inPos ? 'page' : undefined}>
+        <LayoutDashboard className="size-3.5" /> Owner
+      </Link>
+      <Link to="/pos" className={item(inPos)} aria-current={inPos ? 'page' : undefined}>
+        <ShoppingCart className="size-3.5" /> Cashier
+      </Link>
+    </div>
   )
 }

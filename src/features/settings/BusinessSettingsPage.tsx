@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { BusinessSettings } from '@/types'
+import type { BusinessSettings, Transaction } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -7,13 +7,34 @@ import { Field, Input, Textarea } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
-import { updateBusiness, useAppData } from '@/store/demoStore'
+import { updateBusiness, useAppData } from '@/store/dataStore'
+import { usePrinter } from '@/features/printing/printer'
+import { errorMessage } from '@/lib/supabase'
+
+const PREVIEW_TX: Transaction = {
+  id: 'preview',
+  receiptNo: 'INV-000123',
+  createdAt: new Date().toISOString(),
+  items: [
+    { productId: 'a', name: 'Lychee Sparkle', unitPrice: 700, quantity: 2, lineTotal: 1400 },
+    { productId: 'b', name: 'Coconut', unitPrice: 900, quantity: 1, lineTotal: 900 },
+  ],
+  subtotal: 2300,
+  discount: 0,
+  total: 2300,
+  paymentMethod: 'qr',
+  cashierId: null,
+  cashierName: 'Cashier',
+  status: 'completed',
+  isSample: false,
+}
 
 export function BusinessSettingsPage() {
   const business = useAppData((s) => s.business)
-  const printer = useAppData((s) => s.printer)
-  const latest = useAppData((s) => s.transactions.find((t) => t.status === 'completed'))
+  const { settings: printer } = usePrinter()
+  const latest = { ...PREVIEW_TX, receiptNo: `${business.receiptPrefix}-000123` }
   const { toast } = useToast()
+  const [saving, setSaving] = useState(false)
   const [form, setForm] = useState<BusinessSettings>(business)
   const set = <K extends keyof BusinessSettings>(k: K, v: BusinessSettings[K]) => setForm((f) => ({ ...f, [k]: v }))
   const dirty = JSON.stringify(form) !== JSON.stringify(business)
@@ -32,9 +53,17 @@ export function BusinessSettingsPage() {
             </Button>
             <Button
               disabled={!dirty || !valid}
-              onClick={() => {
-                updateBusiness({ ...form, name: form.name.trim() })
-                toast({ tone: 'success', title: 'Business settings saved', description: 'Kept until reload in this preview.' })
+              loading={saving}
+              onClick={async () => {
+                setSaving(true)
+                try {
+                  await updateBusiness({ ...form, name: form.name.trim() })
+                  toast({ tone: 'success', title: 'Business settings saved', description: 'New receipts use these details.' })
+                } catch (e) {
+                  toast({ tone: 'error', title: 'Not saved', description: errorMessage(e) })
+                } finally {
+                  setSaving(false)
+                }
               }}
             >
               Save changes
@@ -90,14 +119,17 @@ export function BusinessSettingsPage() {
             </div>
           </Card>
         </div>
-        {latest && (
-          <Card className="h-fit p-5 lg:w-[400px]">
-            <h2 className="mb-4 text-[15px] font-semibold text-text">Live receipt preview</h2>
-            <div className="rounded-2xl bg-panel p-4">
-              <ReceiptPreview tx={latest} business={form} paperWidth={printer.paperWidth} showLogo={printer.showLogo} />
-            </div>
-          </Card>
-        )}
+        <Card className="h-fit p-5 lg:w-[400px]">
+          <h2 className="mb-4 text-[15px] font-semibold text-text">Receipt preview</h2>
+          <div className="rounded-2xl bg-panel p-4">
+            <ReceiptPreview
+              tx={{ ...latest, receiptNo: `${form.receiptPrefix || 'INV'}-000123` }}
+              business={form}
+              paperWidth={printer.paperWidth}
+              showLogo={printer.showLogo}
+            />
+          </div>
+        </Card>
       </div>
     </Page>
   )

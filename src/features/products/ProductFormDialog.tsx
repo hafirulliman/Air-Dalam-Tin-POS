@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, ImagePlus, Trash2, X } from 'lucide-react'
 import type { Category, Product } from '@/types'
 import { ProductImage } from '@/components/brand/DrinkCup'
@@ -8,11 +8,13 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 import { parseRM } from '@/lib/format'
-import { deleteProduct, getAppData, productHasSales, saveProduct, setProductArchived } from '@/store/demoStore'
-import { useCurrentUser } from '@/store/session'
+import { deleteProduct, getAppData, productHasSales, saveProduct, setProductArchived } from '@/store/dataStore'
+import { uploadProductImage } from '@/data/api'
+import { resizeImage } from '@/lib/image'
+import { errorMessage } from '@/lib/supabase'
 
 const TINTS = ['#c9b36a', '#d9a441', '#8a5a3b', '#5b3420', '#ef9aa8', '#f3b3c2', '#d7d3f2', '#b6d97a', '#5fa8e8', '#e9dcc4', '#f2c14e', '#f1ead8']
-const MAX_IMAGE_MB = 5
+const MAX_IMAGE_MB = 15 // before shrinking; uploads are resized to ~640px
 
 interface FormState {
   name: string
@@ -52,8 +54,21 @@ export function ProductFormDialog({
   product: Product | null
   categories: Category[]
 }) {
-  const user = useCurrentUser()
   const { toast } = useToast()
+  const [saving, setSaving] = useState(false)
+  // A new photo picked but not uploaded yet (uploaded when Save is pressed)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [hasSales, setHasSales] = useState(true)
+  useEffect(() => {
+    if (!product) return
+    let alive = true
+    productHasSales(product.id)
+      .then((v) => alive && setHasSales(v))
+      .catch(() => alive && setHasSales(true))
+    return () => {
+      alive = false
+    }
+  }, [product])
   const [form, setForm] = useState<FormState>(() => toForm(product, categories))
   const [touched, setTouched] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -72,7 +87,6 @@ export function ProductFormDialog({
     low: form.trackStock && !(Number.isInteger(low) && low >= 0) ? 'Whole number, 0 or more.' : undefined,
   }
   const valid = !Object.values(errors).some(Boolean)
-  const hasSales = product ? productHasSales(product.id) : false
 
   const onFile = (file: File | undefined) => {
     if (!file) return
@@ -84,31 +98,52 @@ export function ProductFormDialog({
       toast({ tone: 'error', title: `Image is larger than ${MAX_IMAGE_MB} MB` })
       return
     }
-    set('imageUrl', URL.createObjectURL(file))
+    resizeImage(file)
+      .then((blob) => {
+        setPhoto(blob)
+        set('imageUrl', URL.createObjectURL(blob))
+      })
+      .catch(() => toast({ tone: 'error', title: 'This image could not be read', description: 'Try a JPG or PNG photo.' }))
+  }
+
+  const run = async (label: string, fn: () => Promise<unknown>, success: () => void) => {
+    if (saving) return
+    setSaving(true)
+    try {
+      await fn()
+      success()
+      onClose()
+    } catch (e) {
+      toast({ tone: 'error', title: label, description: errorMessage(e) })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const submit = () => {
     setTouched(true)
     if (!valid) return
-    saveProduct(
-      {
+    void run(
+      'Product not saved',
+      async () => {
+        const imageUrl = photo ? await uploadProductImage(photo) : form.imageUrl
+        await saveProduct({
         id: product?.id,
         name: form.name.trim(),
         categoryId: form.categoryId,
         price,
         tint: form.tint,
         topping: product?.topping,
-        imageUrl: form.imageUrl,
+        imageUrl,
         active: form.active,
         archived: product?.archived ?? false,
         trackStock: form.trackStock,
-        stock: form.trackStock ? stock : 0,
+        stock: form.trackStock ? stock : (product?.stock ?? 0),
         lowStockThreshold: form.trackStock ? low : (product?.lowStockThreshold ?? 10),
+        })
       },
-      user.name,
+      () => toast({ tone: 'success', title: product ? 'Product updated' : 'Product added', description: form.name.trim() }),
     )
-    toast({ tone: 'success', title: product ? 'Product updated' : 'Product added', description: form.name.trim() })
-    onClose()
   }
 
   return (
@@ -123,11 +158,12 @@ export function ProductFormDialog({
             <Button
               variant="ghost"
               icon={<Archive className="size-4" />}
-              onClick={() => {
-                setProductArchived(product.id, true)
-                toast({ tone: 'info', title: 'Product archived', description: 'Hidden from the POS. Sales history is kept.' })
-                onClose()
-              }}
+              disabled={saving}
+              onClick={() =>
+                void run('Not archived', () => setProductArchived(product.id, true), () =>
+                  toast({ tone: 'info', title: 'Product archived', description: 'Hidden from the POS. Sales history is kept.' }),
+                )
+              }
             >
               Archive
             </Button>
@@ -136,11 +172,12 @@ export function ProductFormDialog({
             <Button
               variant="ghost"
               icon={<ArchiveRestore className="size-4" />}
-              onClick={() => {
-                setProductArchived(product.id, false)
-                toast({ tone: 'success', title: 'Product restored', description: 'Enable it to show it on the POS again.' })
-                onClose()
-              }}
+              disabled={saving}
+              onClick={() =>
+                void run('Not restored', () => setProductArchived(product.id, false), () =>
+                  toast({ tone: 'success', title: 'Product restored', description: 'Enable it to show it on the POS again.' }),
+                )
+              }
             >
               Restore
             </Button>
@@ -154,7 +191,7 @@ export function ProductFormDialog({
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={submit} disabled={touched && !valid}>
+            <Button onClick={submit} loading={saving} disabled={touched && !valid}>
               {product ? 'Save changes' : 'Add product'}
             </Button>
           </div>
@@ -176,13 +213,16 @@ export function ProductFormDialog({
               {form.imageUrl ? 'Change' : 'Upload photo'}
             </Button>
             {form.imageUrl && (
-              <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={() => set('imageUrl', undefined)}>
+              <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={() => {
+                  setPhoto(null)
+                  set('imageUrl', undefined)
+                }}>
                 Remove
               </Button>
             )}
           </div>
           <p className="text-center text-[11px] leading-snug text-subtle">
-            In this preview, photos stay until the page reloads. Saving to cloud storage comes in Phase 2.
+            Photos are shrunk and uploaded to your Supabase storage when you save.
           </p>
         </div>
 
@@ -262,9 +302,8 @@ export function ProductFormDialog({
         confirmLabel="Delete"
         onConfirm={() => {
           if (!product) return
-          deleteProduct(product.id)
-          toast({ tone: 'info', title: 'Product deleted' })
-          onClose()
+          setConfirmDelete(false)
+          void run('Not deleted', () => deleteProduct(product.id), () => toast({ tone: 'info', title: 'Product deleted' }))
         }}
       />
     </Modal>

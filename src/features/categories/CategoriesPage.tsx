@@ -9,7 +9,8 @@ import { Field, Input, Toggle } from '@/components/ui/Field'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { EmptyState, PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
-import { deleteCategory, moveCategory, saveCategory, useAppData } from '@/store/demoStore'
+import { deleteCategory, moveCategory, saveCategory, useAppData } from '@/store/dataStore'
+import { errorMessage } from '@/lib/supabase'
 
 export function CategoriesPage() {
   const categories = useAppData((s) => s.categories)
@@ -31,13 +32,20 @@ export function CategoriesPage() {
     setOpen(true)
   }
 
-  const save = () => {
+  const [saving, setSaving] = useState(false)
+  const fail = (title: string) => (e: unknown) => toast({ tone: 'error', title, description: errorMessage(e) })
+
+  const save = async () => {
+    if (saving) return
+    setSaving(true)
     try {
-      saveCategory({ id: editing?.id, name })
+      await saveCategory({ id: editing?.id, name })
       toast({ tone: 'success', title: editing ? 'Category renamed' : 'Category added', description: name.trim() })
       setOpen(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save.')
+      setError(errorMessage(e, 'Could not save.'))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -62,10 +70,10 @@ export function CategoriesPage() {
               return (
                 <li key={c.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <div className="flex flex-col">
-                    <IconButton size="sm" label={`Move ${c.name} up`} disabled={i === 0} onClick={() => moveCategory(c.id, -1)}>
+                    <IconButton size="sm" label={`Move ${c.name} up`} disabled={i === 0} onClick={() => moveCategory(c.id, -1).catch(fail('Not moved'))}>
                       <ArrowUp className="size-4" />
                     </IconButton>
-                    <IconButton size="sm" label={`Move ${c.name} down`} disabled={i === sorted.length - 1} onClick={() => moveCategory(c.id, 1)}>
+                    <IconButton size="sm" label={`Move ${c.name} down`} disabled={i === sorted.length - 1} onClick={() => moveCategory(c.id, 1).catch(fail('Not moved'))}>
                       <ArrowDown className="size-4" />
                     </IconButton>
                   </div>
@@ -81,8 +89,10 @@ export function CategoriesPage() {
                   <Toggle
                     checked={c.active}
                     onChange={(v) => {
-                      saveCategory({ id: c.id, name: c.name, active: v })
-                      toast({ tone: 'info', title: v ? `${c.name} shown on POS` : `${c.name} hidden from POS` })
+                      saveCategory({ id: c.id, name: c.name, active: v }).then(
+                        () => toast({ tone: 'info', title: v ? `${c.name} shown on POS` : `${c.name} hidden from POS` }),
+                        fail('Not changed'),
+                      )
                     }}
                   />
                   <IconButton label={`Rename ${c.name}`} onClick={() => openForm(c)}>
@@ -108,7 +118,7 @@ export function CategoriesPage() {
             <Button variant="secondary" block onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button block onClick={save} disabled={!name.trim()}>
+            <Button block onClick={() => void save()} loading={saving} disabled={!name.trim()}>
               Save
             </Button>
           </div>
@@ -139,12 +149,9 @@ export function CategoriesPage() {
         confirmLabel="Delete"
         onConfirm={() => {
           if (!toDelete) return
-          try {
-            deleteCategory(toDelete.id)
-            toast({ tone: 'info', title: 'Category deleted' })
-          } catch (e) {
-            toast({ tone: 'error', title: 'Cannot delete', description: e instanceof Error ? e.message : undefined })
-          }
+          const c = toDelete
+          setToDelete(null)
+          deleteCategory(c.id).then(() => toast({ tone: 'info', title: 'Category deleted' }), fail('Cannot delete'))
         }}
       />
     </Page>

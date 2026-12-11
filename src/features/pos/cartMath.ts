@@ -20,7 +20,7 @@ export interface CartTotals {
 
 /**
  * Prices a cart from the CURRENT product list. Prices are never trusted from
- * the cart itself — the same rule the Phase 2 database function will enforce.
+ * the cart itself — the same rule the database function complete_sale() enforces.
  * Lines whose product no longer exists or is disabled are dropped.
  */
 export function priceCart(lines: CartLine[], products: Product[], discount: Discount | null): CartTotals {

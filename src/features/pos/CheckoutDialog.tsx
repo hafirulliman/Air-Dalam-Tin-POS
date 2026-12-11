@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, Eye, Printer } from 'lucide-react'
+import { CheckCircle2, CloudOff, Eye, FlaskConical, Printer } from 'lucide-react'
 import type { PaymentMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +12,10 @@ import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
 import { cn } from '@/lib/cn'
 import { PAYMENT_LABELS, PAYMENT_ORDER, formatRM, formatTime, parseRM } from '@/lib/format'
 import { useCart } from '@/store/cart'
-import { SaleError, completeSale, newId, useAppData } from '@/store/demoStore'
+import { newId, useAppData } from '@/store/dataStore'
+import { useTrainingMode } from '@/store/mode'
+import { printReceipt, usePrinter } from '@/features/printing/printer'
+import { SaleError, completeSale } from './saleService'
 import { useCurrentUser } from '@/store/session'
 import type { CartTotals } from './cartMath'
 
@@ -34,16 +37,18 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
   const navigate = useNavigate()
   const { toast } = useToast()
   const business = useAppData((s) => s.business)
-  const printer = useAppData((s) => s.printer)
+  const { settings: printer, busy: printing } = usePrinter()
+  const training = useTrainingMode()
 
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [cashRaw, setCashRaw] = useState('')
   const [processing, setProcessing] = useState(false)
   const [done, setDone] = useState<Transaction | null>(null)
+  const [queued, setQueued] = useState(false)
   const [showReceipt, setShowReceipt] = useState(false)
   // One id per checkout (the parent remounts this dialog for every new checkout),
   // so pressing "Complete" twice can never create two sales
-  const [clientRef] = useState(() => newId('checkout'))
+  const [clientRef] = useState(() => newId())
   const submitting = useRef(false)
   // Ignore taps on the success screen for a moment, so a double-tap on
   // "Complete sale" cannot instantly dismiss it before the cashier sees the change
@@ -58,22 +63,40 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
   const cashOk = method !== 'cash' || (Number.isFinite(cash) && cash >= totals.total)
   const change = method === 'cash' && Number.isFinite(cash) ? cash - totals.total : 0
 
-  const submit = () => {
+  const print = async (tx: Transaction) => {
+    try {
+      await printReceipt(tx, business)
+      toast(
+        printer.mode === 'preview'
+          ? { tone: 'info', title: 'Test print only', description: 'No printer is used in test mode. See the receipt below or in Printer Settings.' }
+          : { tone: 'success', title: 'Sent to printer' },
+      )
+      if (printer.mode === 'preview') setShowReceipt(true)
+    } catch (e) {
+      toast({ tone: 'error', title: 'Could not print', description: e instanceof Error ? e.message : 'Printing failed.' })
+    }
+  }
+
+  const submit = async () => {
     if (submitting.current || !cashOk) return
     submitting.current = true
     setProcessing(true)
     try {
-      const tx = completeSale({
+      const result = await completeSale({
         clientRef,
         lines: cart.lines,
         discount: cart.discount,
         paymentMethod: method,
         cashReceived: method === 'cash' ? cash : undefined,
+        isSample: training,
         cashier: { id: user.id, name: user.name },
       })
       cart.clear()
-      setDone(tx)
+      setQueued(result.queued)
+      setDone(result.tx)
+      if (printer.autoPrint && !result.queued) void print(result.tx)
     } catch (e) {
+      // Nothing was saved, so the same order can be tried again safely
       submitting.current = false
       toast({ tone: 'error', title: 'Sale not completed', description: e instanceof SaleError ? e.message : 'Something went wrong. Please try again.' })
     } finally {
@@ -85,13 +108,30 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
     return (
       <Modal open={open} onClose={onClose} size="md" hideClose dismissible={false}>
         <div className="flex flex-col items-center pt-6 text-center">
-          <div className="flex size-20 animate-pop items-center justify-center rounded-full bg-success/15 ring-8 ring-success/5">
-            <CheckCircle2 className="size-11 text-success" strokeWidth={2.2} />
+          <div
+            className={cn(
+              'flex size-20 animate-pop items-center justify-center rounded-full ring-8',
+              queued ? 'bg-warning/15 ring-warning/5' : 'bg-success/15 ring-success/5',
+            )}
+          >
+            {queued ? <CloudOff className="size-10 text-warning" /> : <CheckCircle2 className="size-11 text-success" strokeWidth={2.2} />}
           </div>
-          <h2 className="mt-4 text-xl font-bold text-text">Payment successful</h2>
+          <h2 className="mt-4 text-xl font-bold text-text">{queued ? 'Sale saved on this device' : done.isSample ? 'Test sale recorded' : 'Payment recorded'}</h2>
           <p className="mt-1 text-sm text-muted">
-            #{done.receiptNo} · {formatTime(done.createdAt)} · {PAYMENT_LABELS[done.paymentMethod]}
+            {queued ? "Temporary no. " : "#"}
+            {done.receiptNo} · {formatTime(done.createdAt)} · {PAYMENT_LABELS[done.paymentMethod]}
           </p>
+          {queued && (
+            <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning-ink">
+              No internet right now. This sale is stored on this device and will upload automatically when the connection
+              returns. It does not appear on other devices until then. Don’t clear the browser data or uninstall the app.
+            </p>
+          )}
+          {done.isSample && (
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-warning-ink">
+              <FlaskConical className="size-3.5" /> Training mode: saved as SAMPLE data, not a real sale. Stock is not changed.
+            </p>
+          )}
           <div className="mt-5 grid w-full grid-cols-2 gap-3">
             <div className="rounded-2xl border border-line bg-raised/60 p-4">
               <div className="text-xs text-muted">Total paid</div>
@@ -115,13 +155,13 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
             <Button variant="secondary" icon={<Eye className="size-4" />} disabled={!armed} onClick={() => setShowReceipt((v) => !v)}>
               {showReceipt ? 'Hide receipt' : 'View receipt'}
             </Button>
-            <Button variant="secondary" icon={<Printer className="size-4" />} disabled title="Bluetooth printing is added in Phase 5">
-              Print
+            <Button variant="secondary" icon={<Printer className="size-4" />} disabled={!armed} loading={printing} onClick={() => void print(done)}>
+              {printer.mode === 'preview' ? 'Test print' : 'Print'}
             </Button>
           </div>
-          <p className="mt-2 text-[11px] text-subtle">Receipt printing is connected in Phase 5.</p>
+          {printer.mode === 'preview' && <p className="mt-2 text-[11px] text-subtle">Printer is in test mode: receipts are shown on screen, nothing is printed.</p>}
           <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
-            <Button variant="ghost" disabled={!armed} onClick={() => navigate(`/sales/${done.id}`)}>
+            <Button variant="ghost" disabled={!armed || queued} onClick={() => navigate(`/sales/${done.id}`)}>
               Details
             </Button>
             <Button size="lg" data-autofocus disabled={!armed} onClick={onClose}>
@@ -142,8 +182,8 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
       description={`${totals.itemCount} item${totals.itemCount === 1 ? '' : 's'}`}
       size="md"
       footer={
-        <Button size="xl" variant="success" block loading={processing} disabled={!cashOk || totals.lines.length === 0} onClick={submit}>
-          Complete sale · {formatRM(totals.total)}
+        <Button size="xl" variant={training ? 'secondary' : 'success'} block loading={processing} disabled={!cashOk || totals.lines.length === 0} onClick={() => void submit()}>
+          {training ? 'Complete TEST sale' : 'Complete sale'} · {formatRM(totals.total)}
         </Button>
       }
     >

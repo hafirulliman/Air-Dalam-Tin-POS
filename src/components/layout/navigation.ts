@@ -33,6 +33,7 @@ export const SIDEBAR_NAV: NavItem[] = [
 export const BOTTOM_NAV: Record<Role, NavItem[]> = {
   owner: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['owner'] },
+    { to: '/pos', label: 'Cashier', icon: ShoppingCart, roles: ['owner'] },
     { to: '/sales', label: 'Sales', icon: ReceiptText, roles: ['owner'] },
     { to: '/products', label: 'Products', icon: Package, roles: ['owner'] },
     { to: '/settings', label: 'More', icon: Menu, roles: ['owner'] },
@@ -48,7 +49,7 @@ export const BOTTOM_NAV: Record<Role, NavItem[]> = {
 export function titleForPath(pathname: string): string {
   const map: [string, string][] = [
     ['/dashboard', 'Dashboard'],
-    ['/pos', 'Point of Sale'],
+    ['/pos', 'Cashier Mode'],
     ['/sales/', 'Transaction'],
     ['/sales', 'Sales History'],
     ['/products', 'Products'],
@@ -58,6 +59,8 @@ export function titleForPath(pathname: string): string {
     ['/settings/printer', 'Printer Settings'],
     ['/settings/users', 'Users & Permissions'],
     ['/settings/business', 'Business Settings'],
+    ['/settings/sample-data', 'Sample Data'],
+    ['/sync', 'Connection'],
     ['/settings', 'Settings'],
   ]
   return map.find(([p]) => pathname.startsWith(p))?.[1] ?? 'Air Dalam Tin'

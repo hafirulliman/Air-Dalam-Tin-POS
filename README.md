@@ -1,100 +1,164 @@
 # Air Dalam Tin POS
 
-A point-of-sale web app for **Air Dalam Tin**: one Android tablet runs the cashier POS, and the owner watches sales live from a phone.
+A point-of-sale web app for **Air Dalam Tin**. A tablet (or your phone) runs the cashier POS, and the owner watches sales live from a phone. Every sale is saved in **your own Supabase database**, and all devices update in real time.
 
-> **Current status: Phase 1 (design & UI preview).**
-> Everything you see uses **sample data** kept in the browser. Nothing is saved to a database yet, and nothing is shared between devices yet.
+- **One phone is enough.** Log in as the owner and switch between **Owner** (dashboard) and **Cashier** (POS) with one tap.
+- **Training mode** lets you make test sales and load sample data. Sample sales are kept apart from real sales and can be deleted safely.
+- **Installable app (PWA).** Add it to your home screen; it opens full screen and works offline for taking orders.
 
 ---
 
-## Run it on your computer
+## Status: what works, and what still needs checking
 
-You need [Node.js](https://nodejs.org) version 20 or newer.
+| Feature | Status |
+| --- | --- |
+| Login (email + password), owner / cashier roles | ✅ Working, tested |
+| Cashier POS: cart, quantities, discounts, cash / QR / card, change calculation | ✅ Working, tested |
+| Sales saved in Supabase (prices checked by the database, never duplicated) | ✅ Working, tested |
+| Owner dashboard updates live when a sale is made on another device | ✅ Working, tested |
+| Sales history, search, CSV export, transaction details, void (owner) | ✅ Working, tested |
+| Products, categories, photos (uploaded to Supabase Storage), inventory | ✅ Working, tested |
+| Sales reports | ✅ Working, tested |
+| Training mode, generate sample sales, reset sample data | ✅ Working, tested |
+| Offline sales queue (sale saved on device, uploaded when back online) | ✅ Working, tested (simulated offline in a browser) |
+| Install as app (PWA) | ✅ Built. Check it on your own phone after deploying |
+| Receipt preview and **printer test mode** (no printer needed) | ✅ Working, tested |
+| **Bluetooth receipt printing** | ⚠️ Built, **NOT tested with a real printer.** See [Printing](#printing) |
+
+"Tested" means checked by automated tests against a real Supabase database (database rules, live updates) and a real browser on a phone-sized and tablet-sized screen. It has not yet been tried on your own Android tablet or phone.
+
+Not included, as agreed: payment processing (the app records QR / card payments, it does not charge them), several shops, events or franchises.
+
+---
+
+## Deploy it (about 20 minutes, no coding)
+
+You will set up two free services:
+
+- **Supabase** holds the database, logins and photos.
+- **Vercel** hosts the app at a web address you open on the phone.
+
+### Step 1: Create the Supabase project
+
+1. Go to **supabase.com**, sign in, and click **New project**.
+2. Name it `air-dalam-tin`, choose a strong database password (save it somewhere safe), and pick the region **Southeast Asia (Singapore)**.
+3. Wait until the project is ready (1–2 minutes).
+
+### Step 2: Create the database tables
+
+1. In your Supabase project open **SQL Editor** → **New query**.
+2. Open the file [`supabase/migrations/20261211000001_init.sql`](supabase/migrations/20261211000001_init.sql) in this repository on GitHub, click **Raw**, select everything and copy it.
+3. Paste it into the SQL Editor and click **Run**. It should say *Success. No rows returned*.
+
+This creates the tables, the security rules (Row Level Security), the sale-saving function, live updates, the photo storage, and your starting menu (10 drinks in 7 categories), which you can edit later in the app.
+
+> Developers can do the same with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+
+### Step 3: Switch off public sign-up
+
+In Supabase go to **Authentication** → **Sign In / Providers** (on some versions: **Providers → Email**), turn **off** “Allow new users to sign up”, and save. Only accounts you create can log in.
+
+### Step 4: Create the accounts. Create YOUR owner account first.
+
+**The first account created becomes the owner.** Every later account becomes a cashier. You can change roles later in the app.
+
+1. Go to **Authentication** → **Users** → **Add user** → **Create new user**.
+2. Enter **your** email and a password, tick **Auto Confirm User**, and click **Create user**. This is the owner.
+3. (Optional) Repeat for the cashier tablet, for example `cashier@yourshop.com`.
+
+### Step 5: Copy the two connection values
+
+In Supabase open **Project Settings** → **API** (or **API Keys**) and copy:
+
+- **Project URL**, for example `https://abcdefgh.supabase.co`
+- the **anon public** key, or the **publishable** key (starts with `sb_publishable_`)
+
+> 🔒 **Never** copy the **service_role** / **secret** key into Vercel or the app. That key bypasses all security rules. The app never needs it.
+
+### Step 6: Put the app on Vercel
+
+1. Go to **vercel.com** and sign in with GitHub.
+2. Click **Add New… → Project** and import the `Air-Dalam-Tin-POS` repository. Vercel detects **Vite** automatically; leave the build settings as they are.
+3. Open **Environment Variables** and add both values:
+
+   | Name | Value |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | your Project URL |
+   | `VITE_SUPABASE_ANON_KEY` | your anon / publishable key |
+
+4. Click **Deploy**. After a minute you get an address like `https://air-dalam-tin-pos.vercel.app`.
+
+If you forget the variables, the app shows a **Setup required** screen. Add them under **Settings → Environment Variables**, then **Deployments → ⋯ → Redeploy**.
+
+### Step 7: Tell Supabase your app's address
+
+In Supabase go to **Authentication** → **URL Configuration**, set **Site URL** to your Vercel address, and add the same address under **Redirect URLs**. Save.
+
+### Step 8: Try it on your phone
+
+1. Open your Vercel address in **Chrome** (Android) or **Safari** (iPhone) and log in with the owner account.
+2. Install it: Chrome **⋮ → Install app**. Safari **Share → Add to Home Screen**. The app's **More** page also has an Install button.
+3. Go to **More → Sample data & training**, switch **Training mode** on, and tap **Generate** to fill the dashboard with sample sales.
+4. Tap **Cashier** (bottom bar) → add drinks → **Pay Now** → choose payment → **Complete TEST sale**.
+5. Tap **Dashboard**: the sale is counted. Check **Sales** and **More → Sales reports**.
+6. To check live updates, open the app on a second device (or a computer browser). A sale on one appears on the other within a second or two.
+
+**Before your first real event:** turn Training mode **off** on every device (yellow banner gone), and optionally delete the sample sales on the Sample data page. Real sales are never deleted by that button.
+
+---
+
+## Using it day to day
+
+- **Owner on one phone:** the bottom bar has **Dashboard** and **Cashier**. On a tablet or computer, use the **Owner | Cashier** switch at the top.
+- **Cashier tablet:** log in with the cashier account. Cashiers can sell, print and see **today's** sales only. The database enforces this, not just the screen.
+- **No internet?** The POS keeps working. Sales are saved on the device with a temporary number and uploaded automatically when the internet returns, then get their real receipt number. The status dot at the top shows **Offline · N saved**; tap it to see the queue. While offline, the dashboard cannot show other devices' sales.
+- **Training mode** is per device. Test sales get `TEST-` receipt numbers, never change stock, and only show on devices in training mode.
+- **Add another user:** **More → Users & permissions → Add user** shows the steps (accounts are created in Supabase).
+
+---
+
+## Printing
+
+Printing is split into separate parts so the printer can be changed later without touching the POS:
+
+1. `receiptFormat.ts` lays out the receipt text for 58 mm or 80 mm paper.
+2. `escpos.ts` turns that text into ESC/POS printer commands.
+3. `transports.ts` sends the bytes: **Test mode** (on screen) or **Bluetooth**.
+
+- **Test mode (default)** needs no printer. *Print* shows the receipt on screen, and **More → Printer settings** lists each print job with its byte count and raw data.
+- **Bluetooth** uses Web Bluetooth. It works only in **Chrome on Android** (and desktop Chrome), **not on iPhone/iPad**. It is written for BLE thermal printers that accept ESC/POS. **It has not been tested with a real printer yet.** Many cheap printers only support “classic” Bluetooth, which browsers cannot use. When you have the printer: Printer settings → Bluetooth printer → Connect printer → Test print.
+- Printer settings are saved per device, so the tablet can print while your phone stays in test mode.
+
+---
+
+## Security, in short
+
+- Users can only do what their role allows. This is enforced by **Row Level Security** in the database, so it holds even if someone tampers with the app.
+- Sales are only created by the database function `complete_sale`. It looks up the real prices (the tablet can't change them), checks stock, and uses a unique id per checkout so a double-tap or a retried upload is recorded **once**.
+- Only the public anon / publishable key is in the app. The service_role key is never used.
+- Queued offline sales are never deleted automatically. A sale the server refuses stays marked **Needs attention** until the owner deals with it.
+
+---
+
+## For developers
+
+Requires Node.js 20+ (and Docker, for the local database).
 
 ```bash
 npm install
 ```
 
 ```bash
-npm run dev
+cp .env.example .env.local
 ```
-
-Then open the address it prints (usually http://localhost:5173).
-To try it on your tablet or phone, connect it to the **same Wi-Fi** and open the "Network" address that `npm run dev` prints.
-
-On the login screen choose **Cashier** (POS) or **Owner** (dashboard).
-
-Other commands:
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Checks the code for errors and builds the production version into `dist/` |
-| `npm run preview` | Serves the production build locally |
-| `npm run lint` | Checks code style |
+| `npx supabase start` | Runs a local Supabase (database, auth, realtime, storage) in Docker |
+| `npx supabase db reset` | Re-creates the local database from `supabase/migrations` |
+| `npm run dev` | Development server (put the local URL and anon key from `npx supabase status` in `.env.local`) |
+| `npm run build` | Type-checks and builds the production app + service worker into `dist/` |
+| `npm run test:db` | Database tests against the **local** Supabase: security rules, pricing, duplicates, stock, sample data, live updates |
+| `npm run lint` | Lint |
 
----
-
-## What works in Phase 1, and what doesn't yet
-
-| Feature | Status |
-| --- | --- |
-| Dark design system, responsive layouts (phone, tablet portrait/landscape, desktop) | ✅ Working |
-| Cashier POS: categories, search, cart, quantities, discount, checkout screens | ✅ Working on sample data |
-| Unfinished order kept after reload / closing the tab | ✅ Working (saved on that device) |
-| Double-tap protection on "Complete sale" | ✅ Working |
-| Owner dashboard, reports, charts, date filters | ✅ Working on sample data |
-| Sales history: search, filters, details, **CSV export** | ✅ Working on sample data |
-| Products, categories, inventory: add / edit / archive / stock updates | ✅ Working on sample data, **lost on reload** |
-| Online / offline indicator | ✅ Real browser detection |
-| Web Bluetooth support check (printer page) | ✅ Real browser detection |
-| Receipt preview (58mm / 80mm) | ✅ Working (preview only) |
-| Real sign-in, owner/cashier security | ⏳ Phase 2 (Supabase Auth + Row Level Security) |
-| Saving to a database | ⏳ Phase 2–3 |
-| Live sync tablet → phone | ⏳ Phase 4 (Supabase Realtime) |
-| Bluetooth receipt printing | ⏳ Phase 5 (needs your printer for testing) |
-| Installable app + offline mode | ⏳ Phase 6 |
-
-The **Owner / Cashier** choice on the login screen is a preview switch only. It is **not** security. Real permissions are enforced by the database from Phase 2.
-
-QR and card payments are **recorded**, not processed. The cashier takes payment on your own DuitNow QR or card terminal and then presses "Complete sale".
-
----
-
-## Folder structure
-
-```
-src/
-  app/                 App start-up and page routes (who can open which page)
-  components/
-    ui/                Buttons, cards, inputs, dialogs, toasts — the design system
-    layout/            Sidebar, bottom navigation, top bar
-    charts/            Trend, donut and bar charts (hand-built SVG)
-    domain/            Shared business pieces: date filter, payment badges, top products…
-    brand/             Logo and drink-cup illustration
-  features/            One folder per screen
-    auth/              Login
-    pos/               Cashier POS, cart, discount, checkout (+ cartMath.ts price rules)
-    dashboard/         Owner dashboard
-    sales/             Sales history, transaction details, CSV export
-    products/          Product management
-    categories/        Category management
-    inventory/         Stock levels and movements
-    reports/           Sales reports
-    settings/          Settings hub, printer, users, business
-    printing/          Receipt layout + preview (kept separate for Phase 5)
-  store/
-    demoStore.ts       PHASE 1 ONLY: in-memory sample database (replaced by Supabase)
-    session.tsx        PHASE 1 ONLY: demo sign-in (replaced by Supabase Auth)
-    cart.tsx           Current order, saved on the device
-    connection.ts      Online/offline status
-  data/sampleData.ts   PHASE 1 ONLY: generated sample products and sales
-  lib/                 Money/date formatting, analytics, CSV helpers
-  types/               Shared data shapes (Product, Transaction, …)
-  index.css            Design tokens: every colour, radius and shadow
-```
-
-Money is stored as whole **sen** (RM16.00 = `1600`) so totals never have rounding errors.
-
-## Tech
-
-React 19 · TypeScript · Vite · Tailwind CSS 4 · Lucide icons · React Router. Supabase is added in Phase 2. Hosting is on Vercel (`vercel.json` is already set up so page links work after a refresh).
+Structure: `src/features/*` (screens), `src/data` (all Supabase calls), `src/store` (session, catalogue cache, live updates, offline queue, training mode), `src/features/printing` (receipt layout, ESC/POS, transports), `supabase/migrations` (the database).

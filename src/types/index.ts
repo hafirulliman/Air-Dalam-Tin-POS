@@ -3,7 +3,7 @@
  *
  * All money values are stored in **sen** (1 RM = 100 sen) as whole numbers.
  * That avoids floating-point rounding errors (0.1 + 0.2 !== 0.3) and maps
- * directly to an integer column in the Phase 2 database.
+ * directly to an integer column in the database.
  */
 
 export type Role = 'owner' | 'cashier'
@@ -35,7 +35,7 @@ export interface Product {
   tint: string
   /** Optional topping colour (foam / cloud) for the illustration */
   topping?: string
-  /** Uploaded photo (object URL in Phase 1, storage URL from Phase 2) */
+  /** Public URL of the photo in Supabase Storage */
   imageUrl?: string
   /** Shown on the POS and can be sold */
   active: boolean
@@ -76,12 +76,18 @@ export interface Transaction {
   /** Cash handed over by the customer (cash payments only) */
   cashReceived?: number
   change?: number
-  cashierId: string
+  cashierId: string | null
   cashierName: string
   status: 'completed' | 'voided'
+  /** Sample / training sale — never counted with real sales */
+  isSample: boolean
+  /** Recorded while offline and uploaded later */
+  syncedLate?: boolean
+  /** Only on this device, waiting to be uploaded (offline) */
+  pending?: boolean
 }
 
-export type StockMovementType = 'restock' | 'sale' | 'adjustment' | 'wastage'
+export type StockMovementType = 'restock' | 'sale' | 'adjustment' | 'wastage' | 'void'
 
 export interface StockMovement {
   id: string
@@ -107,10 +113,14 @@ export interface BusinessSettings {
 
 export type PaperWidth = 58 | 80
 
+/** Saved separately on each device (the tablet has the printer, the phone doesn't) */
 export interface PrinterSettings {
+  /** preview = test mode, no printer needed; bluetooth = ESC/POS printer via Web Bluetooth */
+  mode: 'preview' | 'bluetooth'
   paperWidth: PaperWidth
   autoPrint: boolean
   showLogo: boolean
   copies: number
-  deviceName?: string
+  /** Cut paper after each receipt (printers without a cutter ignore it) */
+  cut: boolean
 }

@@ -53,7 +53,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
       <div className={cn('flex flex-col gap-1 px-5 py-5', !wide && 'items-center px-0')}>
         <ConnectionStatus compact={!wide} />
-        {wide && <span className="hidden text-[11px] text-subtle xl:block">v0.1.0 · Phase 1 preview</span>}
+        {wide && <span className="hidden text-[11px] text-subtle xl:block">v{__APP_VERSION__}</span>}
       </div>
     </aside>
   )

@@ -14,14 +14,16 @@ import { useToast } from '@/components/ui/Toast'
 import { changeVsPrevious, filterSales, salesByCategory, salesByHour, summarize } from '@/lib/analytics'
 import { downloadCSV, toCSV } from '@/lib/csv'
 import { PAYMENT_LABELS, PAYMENT_ORDER, formatNumber, formatPercent, formatRM } from '@/lib/format'
-import { useAppData } from '@/store/demoStore'
+import { useAppData } from '@/store/dataStore'
+import { DataSourceNotice, LoadError, LoadingLine } from '@/components/domain/DataNotices'
+import { useSalesWithComparison } from '@/data/useTransactions'
 
 export function ReportsPage() {
-  const transactions = useAppData((s) => s.transactions)
   const products = useAppData((s) => s.products)
   const categories = useAppData((s) => s.categories)
   const filter = useRangeFilter('week')
   const { range } = filter
+  const { transactions, loading, error, reload } = useSalesWithComparison(range)
   const { toast } = useToast()
 
   const summary = useMemo(() => summarize(transactions, range), [transactions, range])
@@ -53,6 +55,9 @@ export function ReportsPage() {
         }
       />
       <DateRangeFilter {...filter} />
+      <DataSourceNotice empty={!loading && !error && summary.orders === 0} canManage />
+      {error && <LoadError message={error} onRetry={reload} />}
+      {loading && transactions.length === 0 && <LoadingLine label="Loading sales…" />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={<TrendingUp />} label="Total sales" value={formatRM(summary.revenue)} delta={delta((s) => s.revenue)} tone="success" />

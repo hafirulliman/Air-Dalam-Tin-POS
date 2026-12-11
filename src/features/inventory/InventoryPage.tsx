@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Boxes, History, PackageCheck, PackageX, SlidersHorizontal } from 'lucide-react'
-import type { Product, StockMovementType } from '@/types'
+import type { Product, StockMovement, StockMovementType } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { ProductImage } from '@/components/brand/DrinkCup'
 import { StatCard } from '@/components/domain/StatCard'
@@ -14,8 +14,10 @@ import { EmptyState, PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 import { formatDate, formatNumber, formatTime } from '@/lib/format'
-import { adjustStock, useAppData } from '@/store/demoStore'
-import { useCurrentUser } from '@/store/session'
+import { adjustStock, useAppData } from '@/store/dataStore'
+import { fetchMovements } from '@/data/api'
+import { errorMessage } from '@/lib/supabase'
+import { onResync } from '@/store/live'
 import { StockBadge } from '@/features/products/ProductsPage'
 
 const MOVEMENT_META: Record<StockMovementType, { label: string; tone: Tone }> = {
@@ -23,13 +25,14 @@ const MOVEMENT_META: Record<StockMovementType, { label: string; tone: Tone }> = 
   sale: { label: 'Sale', tone: 'brand' },
   adjustment: { label: 'Count', tone: 'violet' },
   wastage: { label: 'Wastage', tone: 'warning' },
+  void: { label: 'Void', tone: 'neutral' },
 }
 
-type AdjustType = Exclude<StockMovementType, 'sale'>
+type AdjustType = Exclude<StockMovementType, 'sale' | 'void'>
 
-function AdjustDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {
-  const user = useCurrentUser()
+function AdjustDialog({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast()
+  const [saving, setSaving] = useState(false)
   const [type, setType] = useState<AdjustType>('restock')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -55,11 +58,20 @@ function AdjustDialog({ product, onClose }: { product: Product | null; onClose: 
         <Button
           block
           disabled={!valid}
-          onClick={() => {
-            if (!product) return
-            adjustStock({ productId: product.id, type, amount: n, note, byName: user.name })
-            toast({ tone: 'success', title: 'Stock updated', description: `${product.name}: ${after} in stock` })
-            close()
+          loading={saving}
+          onClick={async () => {
+            if (!product || saving) return
+            setSaving(true)
+            try {
+              const stock = await adjustStock({ productId: product.id, type, amount: n, note: note || undefined })
+              toast({ tone: 'success', title: 'Stock updated', description: `${product.name}: ${stock} in stock` })
+              onSaved()
+              close()
+            } catch (e) {
+              toast({ tone: 'error', title: 'Stock not updated', description: errorMessage(e) })
+            } finally {
+              setSaving(false)
+            }
           }}
         >
           Save {after !== null ? `· ${after} in stock` : ''}
@@ -97,7 +109,20 @@ function AdjustDialog({ product, onClose }: { product: Product | null; onClose: 
 
 export function InventoryPage() {
   const products = useAppData((s) => s.products)
-  const movements = useAppData((s) => s.movements)
+  const [movements, setMovements] = useState<StockMovement[]>([])
+  const [movementsError, setMovementsError] = useState<string | null>(null)
+  const loadMovements = useCallback(() => {
+    fetchMovements()
+      .then((m) => {
+        setMovements(m)
+        setMovementsError(null)
+      })
+      .catch((e) => setMovementsError(errorMessage(e)))
+  }, [])
+  // Reload when stock changes (a sale on the tablet updates products live)
+  const stockKey = products.map((p) => p.stock).join(',')
+  useEffect(loadMovements, [loadMovements, stockKey])
+  useEffect(() => onResync(loadMovements), [loadMovements])
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [historyFor, setHistoryFor] = useState('all')
   const [view, setView] = useState<'all' | 'low'>('all')
@@ -113,7 +138,7 @@ export function InventoryPage() {
 
   return (
     <Page wide className="space-y-5">
-      <PageHeader title="Inventory" subtitle="Simple stock levels for the drinks you track." />
+      <PageHeader title="Inventory" subtitle="Simple stock levels for the drinks you track. Only real sales reduce stock; training sales don’t." />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={<Boxes />} label="Products tracked" value={tracked.length} tone="brand" />
@@ -193,6 +218,7 @@ export function InventoryPage() {
               ))}
             </Select>
           </div>
+          {movementsError && <p className="px-5 pt-3 text-xs text-danger-ink">Couldn’t load movements: {movementsError}</p>}
           {history.length === 0 ? (
             <EmptyState icon={<History />} title="No movements yet" />
           ) : (
@@ -226,7 +252,7 @@ export function InventoryPage() {
         </Card>
       </div>
 
-      <AdjustDialog product={adjusting} onClose={() => setAdjusting(null)} />
+      <AdjustDialog product={adjusting} onClose={() => setAdjusting(null)} onSaved={loadMovements} />
     </Page>
   )
 }

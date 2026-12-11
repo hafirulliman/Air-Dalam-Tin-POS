@@ -13,7 +13,8 @@ import { EmptyState, PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 import { formatRM } from '@/lib/format'
-import { setProductActive, useAppData } from '@/store/demoStore'
+import { setProductActive, useAppData } from '@/store/dataStore'
+import { errorMessage } from '@/lib/supabase'
 import { ProductFormDialog } from './ProductFormDialog'
 
 type StatusFilter = 'active' | 'disabled' | 'archived' | 'all'
@@ -156,8 +157,10 @@ export function ProductsPage() {
                       checked={p.active}
                       disabled={p.archived}
                       onChange={(v) => {
-                        setProductActive(p.id, v)
-                        toast({ tone: 'info', title: v ? `${p.name} is on sale` : `${p.name} hidden from POS` })
+                        setProductActive(p.id, v).then(
+                          () => toast({ tone: 'info', title: v ? `${p.name} is on sale` : `${p.name} hidden from POS` }),
+                          (e) => toast({ tone: 'error', title: 'Not changed', description: errorMessage(e) }),
+                        )
                       }}
                     />
                   </span>

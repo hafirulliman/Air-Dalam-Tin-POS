@@ -2,8 +2,8 @@
  * Receipt layout — printer-independent.
  *
  * Turns a transaction into a list of plain-text lines sized for 58mm or 80mm
- * thermal paper. The on-screen preview renders these lines today; in Phase 5
- * an ESC/POS encoder will turn the very same lines into printer commands, so
+ * thermal paper. The on-screen preview renders these lines, and the ESC/POS
+ * encoder (escpos.ts) turns the very same lines into printer commands, so
  * what you preview is what prints.
  */
 import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
@@ -73,6 +73,8 @@ export function buildReceipt(
   row('Cashier', tx.cashierName)
   if (opts.reprint) center('*** REPRINT ***', { bold: true })
   if (tx.status === 'voided') center('*** VOIDED ***', { bold: true })
+  if (tx.isSample) center('*** TRAINING - NOT A SALE ***', { bold: true })
+  if (tx.pending) center('(offline - not uploaded yet)')
   lines.push(divider())
 
   for (const item of tx.items) {
