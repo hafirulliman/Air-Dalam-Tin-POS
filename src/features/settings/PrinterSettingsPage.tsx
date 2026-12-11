@@ -84,7 +84,7 @@ export function PrinterSettingsPage() {
     <Page wide className="space-y-5">
       <PageHeader title="Printer Settings" subtitle="Thermal receipt printer (ESC/POS), 58mm or 80mm. Saved on this device only." />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-4">
           <Card>
             <CardHeader title="Printing mode" subtitle="Each device (tablet, phone) has its own setting." />

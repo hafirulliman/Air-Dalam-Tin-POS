@@ -112,13 +112,13 @@ export function TransactionDetailPage() {
         <ArrowLeft className="size-4" /> Sales history
       </Link>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0 space-y-4">
           <Card className="p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold text-text tabular">#{tx.receiptNo}</h1>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="break-all text-xl font-bold text-text tabular">#{tx.receiptNo}</h1>
                   <Badge tone={tx.status === 'completed' ? 'success' : 'danger'}>{tx.status === 'completed' ? 'Completed' : 'Voided'}</Badge>
                   {refunded > 0 && <Badge tone="warning">{refunded >= tx.total ? 'Refunded' : 'Part refunded'}</Badge>}
                 </div>
@@ -162,12 +162,12 @@ export function TransactionDetailPage() {
                       <div className="text-sm font-semibold text-text tabular">
                         {r.refundNo} · {r.method === 'cash' ? 'Cash' : 'QR Pay'}
                       </div>
-                      <div className="truncate text-xs text-muted">
+                      <div className="break-words text-xs text-muted">
                         {formatDate(r.createdAt)} {formatTime(r.createdAt)} · {r.byName} · {r.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
                         {r.reason ? ` · ${r.reason}` : ''}
                       </div>
                     </div>
-                    <div className="text-sm font-bold text-warning-ink tabular">-{formatRM(r.amount)}</div>
+                    <div className="shrink-0 text-sm font-bold text-warning-ink tabular">-{formatRM(r.amount)}</div>
                     <Button size="sm" variant="ghost" aria-label={`Print ${r.refundNo}`} icon={<Printer className="size-4" />} onClick={() => void printRefund(r, { reprint: true })} />
                   </li>
                 ))}
