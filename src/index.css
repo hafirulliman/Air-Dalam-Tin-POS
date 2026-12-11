@@ -129,3 +129,22 @@
     transition-duration: 1ms !important;
   }
 }
+
+/*
+ * No zooming on touch screens (POS behaves like a normal app).
+ * Kept outside @layer so it always wins over utility classes.
+ * - 16px text in form fields: iPhone zooms in on any field smaller than that.
+ * - touch-action pan-x pan-y: scrolling only, no double-tap or pinch zoom.
+ *   (Taps stay instant, so tapping a drink twice quickly still adds two.)
+ * Pinch gestures on iPhone are also blocked in src/lib/noZoom.ts.
+ */
+html {
+  touch-action: pan-x pan-y;
+}
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
