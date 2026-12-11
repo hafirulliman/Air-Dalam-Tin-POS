@@ -1,0 +1,96 @@
+/**
+ * Receipt layout — printer-independent.
+ *
+ * Turns a transaction into a list of plain-text lines sized for 58mm or 80mm
+ * thermal paper. The on-screen preview renders these lines today; in Phase 5
+ * an ESC/POS encoder will turn the very same lines into printer commands, so
+ * what you preview is what prints.
+ */
+import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
+import { PAYMENT_LABELS } from '@/lib/format'
+
+export interface ReceiptLine {
+  text: string
+  align?: 'left' | 'center' | 'right'
+  bold?: boolean
+  /** Double-height/width text on the printer */
+  large?: boolean
+  kind?: 'text' | 'divider' | 'logo' | 'feed'
+}
+
+/** Characters per line in the printer's standard font */
+export const CHARS_PER_LINE: Record<PaperWidth, number> = { 58: 32, 80: 48 }
+
+const money = (sen: number) => (sen / 100).toFixed(2)
+
+function wrap(text: string, width: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let current = ''
+  for (const w of words) {
+    if (!current) current = w.slice(0, width)
+    else if (current.length + 1 + w.length <= width) current += ` ${w}`
+    else {
+      lines.push(current)
+      current = w.slice(0, width)
+    }
+  }
+  if (current) lines.push(current)
+  return lines.length ? lines : ['']
+}
+
+/** "Subtotal" ............. "16.00" */
+function columns(left: string, right: string, width: number): string {
+  const space = width - left.length - right.length
+  if (space >= 1) return left + ' '.repeat(space) + right
+  return `${left.slice(0, Math.max(0, width - right.length - 1))} ${right}`
+}
+
+export function buildReceipt(
+  tx: Transaction,
+  business: BusinessSettings,
+  opts: { paperWidth: PaperWidth; showLogo: boolean; reprint?: boolean },
+): ReceiptLine[] {
+  const w = CHARS_PER_LINE[opts.paperWidth]
+  const lines: ReceiptLine[] = []
+  const divider = (): ReceiptLine => ({ text: '-'.repeat(w), kind: 'divider' })
+  const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
+    wrap(text, extra.large ? Math.floor(w / 2) : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
+  const row = (l: string, r: string, extra: Partial<ReceiptLine> = {}) => lines.push({ text: columns(l, r, w), ...extra })
+
+  if (opts.showLogo) lines.push({ text: '', kind: 'logo', align: 'center' })
+  center(business.name.toUpperCase(), { bold: true, large: true })
+  if (business.tagline) center(business.tagline)
+  if (business.address) center(business.address)
+  if (business.phone) center(`Tel: ${business.phone}`)
+  lines.push(divider())
+
+  const d = new Date(tx.createdAt)
+  const date = d.toLocaleDateString('en-MY', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const time = d.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
+  row('Receipt', tx.receiptNo, { bold: true })
+  row('Date', `${date} ${time}`)
+  row('Cashier', tx.cashierName)
+  if (opts.reprint) center('*** REPRINT ***', { bold: true })
+  if (tx.status === 'voided') center('*** VOIDED ***', { bold: true })
+  lines.push(divider())
+
+  for (const item of tx.items) {
+    wrap(item.name, w).forEach((t) => lines.push({ text: t }))
+    row(`  ${item.quantity} x ${money(item.unitPrice)}`, money(item.lineTotal))
+  }
+  lines.push(divider())
+
+  row('Subtotal', money(tx.subtotal))
+  if (tx.discount > 0) row('Discount', `-${money(tx.discount)}`)
+  row('TOTAL', `RM${money(tx.total)}`, { bold: true })
+  row('Payment', PAYMENT_LABELS[tx.paymentMethod])
+  if (tx.paymentMethod === 'cash' && tx.cashReceived !== undefined) {
+    row('Cash', money(tx.cashReceived))
+    row('Change', money(tx.change ?? 0))
+  }
+  lines.push(divider())
+  if (business.receiptFooter) center(business.receiptFooter)
+  lines.push({ text: '', kind: 'feed' })
+  return lines
+}

@@ -1,0 +1,158 @@
+import { useCallback, useMemo, useState } from 'react'
+import { ChevronUp, SearchX } from 'lucide-react'
+import type { Product } from '@/types'
+import { SearchInput } from '@/components/ui/Field'
+import { Modal } from '@/components/ui/Modal'
+import { ChipTabs } from '@/components/ui/Segmented'
+import { EmptyState } from '@/components/ui/misc'
+import { useToast } from '@/components/ui/Toast'
+import { formatRM } from '@/lib/format'
+import { useCart } from '@/store/cart'
+import { useAppData } from '@/store/demoStore'
+import { CartPanel } from './CartPanel'
+import { CheckoutDialog } from './CheckoutDialog'
+import { DiscountDialog } from './DiscountDialog'
+import { ProductCard } from './ProductCard'
+import { priceCart } from './cartMath'
+
+/**
+ * Cashier POS.
+ * - Large screens (≥1024px, e.g. tablet landscape): catalogue left, order right.
+ * - Smaller screens (tablet portrait, phones): catalogue full width with a
+ *   sticky order bar at the bottom that opens the order as a sheet.
+ */
+export function PosPage() {
+  const products = useAppData((s) => s.products)
+  const categories = useAppData((s) => s.categories)
+  const cart = useCart()
+  const { toast } = useToast()
+  const [category, setCategory] = useState('all')
+  const [query, setQuery] = useState('')
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [discountOpen, setDiscountOpen] = useState(false)
+  // Incremented on every open so the dialogs start fresh
+  const [checkoutKey, setCheckoutKey] = useState(0)
+  const [discountKey, setDiscountKey] = useState(0)
+
+  const sellable = useMemo(() => products.filter((p) => p.active && !p.archived), [products])
+  const visibleCategories = useMemo(
+    () =>
+      [...categories]
+        .filter((c) => c.active && sellable.some((p) => p.categoryId === c.id))
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [categories, sellable],
+  )
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const activeCats = new Set(visibleCategories.map((c) => c.id))
+    return sellable.filter(
+      (p) =>
+        activeCats.has(p.categoryId) &&
+        (category === 'all' || p.categoryId === category) &&
+        (!q || p.name.toLowerCase().includes(q)),
+    )
+  }, [sellable, visibleCategories, category, query])
+
+  const totals = useMemo(() => priceCart(cart.lines, products, cart.discount), [cart.lines, cart.discount, products])
+  const qtyById = useMemo(() => new Map(cart.lines.map((l) => [l.productId, l.quantity])), [cart.lines])
+
+  const addProduct = useCallback(
+    (p: Product) => {
+      const current = qtyById.get(p.id) ?? 0
+      if (p.trackStock && current + 1 > p.stock) {
+        toast({ tone: 'error', title: `Only ${p.stock} × ${p.name} in stock` })
+        return
+      }
+      cart.add(p.id)
+    },
+    [cart, qtyById, toast],
+  )
+  const increase = useCallback(
+    (id: string) => {
+      const p = products.find((x) => x.id === id)
+      if (p) addProduct(p)
+    },
+    [products, addProduct],
+  )
+
+  const openPay = () => {
+    setSheetOpen(false)
+    setCheckoutKey((k) => k + 1)
+    setCheckoutOpen(true)
+  }
+
+  const panel = (
+    <CartPanel totals={totals} onPay={openPay} onDiscount={() => {
+        setDiscountKey((k) => k + 1)
+        setDiscountOpen(true)
+      }} onIncrease={increase} className="h-full" />
+  )
+
+  return (
+    <div className="flex h-full min-h-0">
+      {/* Catalogue */}
+      <section className="flex min-w-0 flex-1 flex-col">
+        <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <ChipTabs
+              ariaLabel="Categories"
+              className="min-w-0 flex-1"
+              value={category}
+              onChange={setCategory}
+              options={[{ value: 'all', label: 'All' }, ...visibleCategories.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+            <SearchInput value={query} onChange={setQuery} placeholder="Search drinks" className="shrink-0 sm:w-48 xl:w-56" />
+          </div>
+        </div>
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-28 sm:px-6 lg:pb-6">
+          {shown.length === 0 ? (
+            <EmptyState icon={<SearchX />} title="No drinks found" description="Try another category or search word." />
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(138px,1fr))]">
+              {shown.map((p) => (
+                <ProductCard key={p.id} product={p} inCart={qtyById.get(p.id) ?? 0} onAdd={addProduct} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Order panel — large screens */}
+      <aside className="hidden w-[340px] shrink-0 border-l border-line bg-panel lg:block xl:w-[380px]">{panel}</aside>
+
+      {/* Order bar — smaller screens */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-3 sm:p-4 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className="pointer-events-auto mx-auto flex h-16 w-full max-w-xl items-center gap-3 rounded-2xl bg-brand px-4 text-left text-white shadow-[0_18px_40px_-12px] shadow-brand/80 transition-transform active:scale-[0.99]"
+        >
+          <span className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-white/20 px-2 text-sm font-bold tabular">
+            {totals.itemCount}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">{totals.itemCount ? 'View order' : 'Order is empty'}</span>
+            <span className="block text-xs text-white/75">{totals.itemCount ? 'Tap to review & pay' : 'Tap a drink to start'}</span>
+          </span>
+          <span className="text-lg font-bold tabular">{formatRM(totals.total)}</span>
+          <ChevronUp className="size-5 opacity-80" />
+        </button>
+      </div>
+
+      <Modal open={sheetOpen} onClose={() => setSheetOpen(false)} hideClose size="md">
+        <div className="-mx-5 -mb-5 h-[min(78dvh,640px)] sm:-mx-6">{panel}</div>
+      </Modal>
+
+      <DiscountDialog
+        key={`d${discountKey}`}
+        open={discountOpen}
+        onClose={() => setDiscountOpen(false)}
+        subtotal={totals.subtotal}
+        current={cart.discount}
+        onApply={cart.setDiscount}
+      />
+      <CheckoutDialog key={`c${checkoutKey}`} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} totals={totals} />
+    </div>
+  )
+}
