@@ -15,7 +15,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'receipt-logo.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.png', 'receipt-logo.png', 'brand/*.webp', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Air Dalam Tin POS',
         short_name: 'Air Dalam Tin',
@@ -34,7 +34,7 @@ export default defineConfig({
       },
       workbox: {
         // The app shell (HTML, JS, CSS, fonts, icons) is cached so the app opens without internet.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [

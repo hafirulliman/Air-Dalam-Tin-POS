@@ -93,7 +93,7 @@ let logoCache: { width: number; raster: Awaited<ReturnType<typeof imageToRaster>
 async function logoFor(width: 58 | 80) {
   const dots = Math.round(PRINT_DOTS[width] * 0.3)
   if (logoCache?.width === dots) return logoCache.raster
-  const raster = await imageToRaster('/receipt-logo.svg', dots)
+  const raster = await imageToRaster('/receipt-logo.png', dots)
   logoCache = { width: dots, raster }
   return raster
 }

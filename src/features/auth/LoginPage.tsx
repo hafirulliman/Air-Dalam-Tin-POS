@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { LogIn, TriangleAlert } from 'lucide-react'
-import { Logo } from '@/components/brand/Logo'
+import { Mascot } from '@/components/brand/Logo'
 import { Field, Input } from '@/components/ui/Field'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/misc'
@@ -17,8 +17,14 @@ function Backdrop({ children }: { children: React.ReactNode }) {
         style={{ background: 'radial-gradient(closest-side, rgb(47 123 246 / 0.35), transparent)' }}
       />
       <div className="relative w-full max-w-md animate-pop">
-        <div className="mb-8 flex justify-center">
-          <Logo className="scale-125" />
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <Mascot className="h-36 drop-shadow-[0_12px_24px_rgb(0_0_0/0.45)] sm:h-44" />
+          <div className="text-center leading-none">
+            <div className="text-2xl font-extrabold tracking-tight text-text italic">
+              Air Dalam <span className="text-brand-ink">Tin</span>
+            </div>
+            <div className="mt-1.5 text-[11px] font-semibold tracking-[0.18em] text-subtle uppercase">Point of Sale</div>
+          </div>
         </div>
         {children}
       </div>

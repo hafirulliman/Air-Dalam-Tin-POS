@@ -1,5 +1,4 @@
 import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
-import { LogoMark } from '@/components/brand/Logo'
 import { cn } from '@/lib/cn'
 import { buildReceipt } from './receiptFormat'
 
@@ -42,7 +41,8 @@ export function ReceiptPreview({
             if (l.kind === 'logo') {
               return (
                 <div key={i} className="mb-1 flex justify-center">
-                  <LogoMark className="size-9 text-[#1d1d1f]" />
+                  {/* The same black-and-white image the printer receives */}
+                  <img src="/receipt-logo.png" alt="" className="w-[30%] mix-blend-multiply [image-rendering:pixelated]" />
                 </div>
               )
             }

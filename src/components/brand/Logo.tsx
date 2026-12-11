@@ -1,31 +1,28 @@
 import { cn } from '@/lib/cn'
 
-/** Can-with-straw mark used in the logo */
+/** The mascot's head on its blue tile (app icon style) */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" fill="none" className={className} aria-hidden>
-      <path d="M30 6 34 1" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-      <path d="M27.5 13 30 6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-      <rect x="12" y="11" width="24" height="5" rx="2.5" stroke="currentColor" strokeWidth="3" />
-      <path d="M14 16h20l-2.2 25.4A3.5 3.5 0 0 1 28.3 45h-8.6a3.5 3.5 0 0 1-3.5-3.6Z" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M15.6 27h16.8l-1.3 14.3a1.5 1.5 0 0 1-1.5 1.4h-11.2a1.5 1.5 0 0 1-1.5-1.4Z" fill="currentColor" opacity=".28" />
-    </svg>
+    <img
+      src="/brand/mark.webp"
+      alt=""
+      aria-hidden
+      draggable={false}
+      className={cn('size-10 shrink-0 rounded-xl bg-[#6aa6bd] object-cover select-none', className)}
+    />
   )
 }
 
+/** Full-body mascot, for the login and loading screens */
+export function Mascot({ className }: { className?: string }) {
+  return <img src="/brand/mascot.webp" alt="Air Dalam Tin mascot" draggable={false} className={cn('h-40 w-auto select-none', className)} />
+}
+
 export function Logo({ compact, className }: { compact?: boolean; className?: string }) {
-  if (compact) {
-    return (
-      <div className={cn('flex size-10 items-center justify-center rounded-xl bg-brand/15 text-brand-ink', className)}>
-        <LogoMark className="size-7" />
-      </div>
-    )
-  }
+  if (compact) return <LogoMark className={className} />
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/15 text-brand-ink">
-        <LogoMark className="size-7" />
-      </div>
+      <LogoMark />
       <div className="leading-none">
         <div className="text-[19px] font-extrabold tracking-tight text-text italic">
           Air Dalam <span className="text-brand-ink">Tin</span>
