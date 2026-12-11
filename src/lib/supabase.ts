@@ -9,8 +9,29 @@ import type { Database } from '@/types/database'
  * security rules (Row Level Security) decide what each signed-in user can do.
  * NEVER put the service_role / secret key in this app.
  */
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined
+/**
+ * Accepts the project URL in the forms people commonly copy from the Supabase
+ * dashboard and reduces it to what the client needs (`https://<ref>.supabase.co`):
+ * - with a path such as `/rest/v1/` or a trailing slash
+ * - without `https://`
+ * - the dashboard address `https://supabase.com/dashboard/project/<ref>`
+ */
+export function normalizeSupabaseUrl(raw: string | undefined): string | undefined {
+  const value = raw?.trim().replace(/^['"]|['"]$/g, '')
+  if (!value) return undefined
+  const dashboard = value.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i)
+  if (dashboard) return `https://${dashboard[1].toLowerCase()}.supabase.co`
+  try {
+    return new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`).origin
+  } catch {
+    return value
+  }
+}
+
+const url = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL)
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  ?.trim()
+  .replace(/^['"]|['"]$/g, '')
 
 export const supabaseConfigured = Boolean(url && key)
 
