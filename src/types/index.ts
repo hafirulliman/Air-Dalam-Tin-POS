@@ -48,12 +48,16 @@ export interface Product {
 }
 
 export interface TransactionItem {
+  /** Line id (used to choose drinks for a refund). Missing on offline previews. */
+  id?: string
   productId: string
   /** Name and price are copied at sale time so later edits never change history */
   name: string
   unitPrice: number
   quantity: number
   lineTotal: number
+  /** How many of this line have been refunded */
+  refundedQty?: number
 }
 
 export type DiscountType = 'amount' | 'percent'
@@ -85,9 +89,29 @@ export interface Transaction {
   syncedLate?: boolean
   /** Only on this device, waiting to be uploaded (offline) */
   pending?: boolean
+  /** Money given back so far (sen). Net sale = total − refundedTotal. */
+  refundedTotal?: number
+  refunds?: Refund[]
 }
 
-export type StockMovementType = 'restock' | 'sale' | 'adjustment' | 'wastage' | 'void'
+export type RefundMethod = 'cash' | 'qr'
+
+export interface Refund {
+  id: string
+  refundNo: string
+  transactionId: string
+  receiptNo: string
+  method: RefundMethod
+  /** sen, calculated by the database */
+  amount: number
+  reason?: string
+  createdAt: string
+  byName: string
+  isSample: boolean
+  items: { name: string; quantity: number; amount: number }[]
+}
+
+export type StockMovementType = 'restock' | 'sale' | 'adjustment' | 'wastage' | 'void' | 'refund'
 
 export interface StockMovement {
   id: string
@@ -165,12 +189,22 @@ export interface ShiftReport {
     payIn: number
     /** Cash taken out of the drawer during the shift (e.g. paying a supplier) */
     payOut: number
-    /** opening + cash sales + pay in − pay out */
+    /** Refunds given back in cash during the shift */
+    cashRefunds: number
+    /** opening + cash sales − cash refunds + pay in − pay out */
     expected: number
     counted?: number
     difference?: number
   }
   movements: CashMovement[]
+  /** Refunds made during this shift (may be for sales from earlier shifts) */
+  refunds: {
+    count: number
+    total: number
+    cash: number
+    qr: number
+    list: { refundNo: string; receiptNo: string; method: RefundMethod; amount: number; reason?: string; createdAt: string; byName: string }[]
+  }
 }
 
 /** Pay in / pay out during a shift */

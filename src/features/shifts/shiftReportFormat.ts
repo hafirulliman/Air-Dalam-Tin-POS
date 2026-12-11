@@ -55,6 +55,10 @@ export function buildShiftReport(
   if (sales.discount > 0) row('Discounts', `-${money(sales.discount)}`)
   row('NET SALES', `RM${money(sales.net)}`, { bold: true })
   if (sales.voidedOrders > 0) row(`Voided (${sales.voidedOrders})`, money(sales.voidedTotal))
+  if (report.refunds.count > 0) {
+    row(`Refunds (${report.refunds.count})`, `-${money(report.refunds.total)}`)
+    row('NET AFTER REFUNDS', `RM${money(sales.net - report.refunds.total)}`, { bold: true })
+  }
   divider()
 
   heading('PAYMENTS')
@@ -64,6 +68,7 @@ export function buildShiftReport(
   heading('CASH DRAWER')
   row('Opening cash', money(cash.opening))
   row('Cash sales', money(cash.cashSales))
+  if (cash.cashRefunds > 0) row('Cash refunds', `-${money(cash.cashRefunds)}`)
   if (cash.payIn > 0) row('Pay in', `+${money(cash.payIn)}`)
   if (cash.payOut > 0) row('Pay out', `-${money(cash.payOut)}`)
   row('Expected cash', `RM${money(cash.expected)}`, { bold: true })
@@ -78,6 +83,16 @@ export function buildShiftReport(
     wrap(`Note: ${shift.note}`, w).forEach((t) => lines.push({ text: t }))
   }
   divider()
+
+  if (report.refunds.list.length) {
+    heading('REFUNDS')
+    for (const r of report.refunds.list) {
+      row(`${r.refundNo} ${r.method === 'cash' ? 'Cash' : 'QR'}`, `-${money(r.amount)}`)
+      lines.push({ text: `  for ${r.receiptNo}` })
+      if (r.reason) wrap(r.reason, w - 2).forEach((t) => lines.push({ text: `  ${t}` }))
+    }
+    divider()
+  }
 
   if (report.movements.length) {
     heading('PAY IN / PAY OUT')

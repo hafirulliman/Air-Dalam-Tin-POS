@@ -1,5 +1,5 @@
 /** Converts database rows (snake_case) into app objects (camelCase) and back */
-import type { AppUser, BusinessSettings, CashMovement, Category, PaymentMethod, Product, Shift, ShiftReport, StockMovement, Transaction } from '@/types'
+import type { AppUser, BusinessSettings, CashMovement, Category, Refund, RefundMethod, PaymentMethod, Product, Shift, ShiftReport, StockMovement, Transaction } from '@/types'
 import type { Database } from '@/types/database'
 
 type Tables = Database['public']['Tables']
@@ -7,8 +7,10 @@ export type ProductRow = Tables['products']['Row']
 export type CategoryRow = Tables['categories']['Row']
 export type ProfileRow = Tables['profiles']['Row']
 export type BusinessRow = Tables['business_settings']['Row']
+export type RefundRow = Tables['refunds']['Row'] & { refund_items?: Tables['refund_items']['Row'][] }
 export type TransactionRow = Tables['transactions']['Row'] & {
   transaction_items?: Tables['transaction_items']['Row'][]
+  refunds?: RefundRow[]
 }
 export type MovementRow = Tables['stock_movements']['Row']
 export type ShiftRow = Tables['shifts']['Row']
@@ -85,11 +87,13 @@ export function toTransaction(r: TransactionRow): Transaction {
     receiptNo: r.receipt_no,
     createdAt: r.created_at,
     items: (r.transaction_items ?? []).map((i) => ({
+      id: i.id,
       productId: i.product_id ?? '',
       name: i.name,
       unitPrice: i.unit_price,
       quantity: i.quantity,
       lineTotal: i.line_total,
+      refundedQty: i.refunded_qty ?? 0,
     })),
     subtotal: r.subtotal,
     discount: r.discount,
@@ -102,6 +106,24 @@ export function toTransaction(r: TransactionRow): Transaction {
     status: r.status as Transaction['status'],
     isSample: r.is_sample,
     syncedLate: r.synced_late,
+    refundedTotal: r.refunded_total ?? 0,
+    refunds: (r.refunds ?? []).map(toRefund).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+  }
+}
+
+export function toRefund(r: RefundRow): Refund {
+  return {
+    id: r.id,
+    refundNo: r.refund_no,
+    transactionId: r.transaction_id,
+    receiptNo: r.receipt_no,
+    method: r.method as RefundMethod,
+    amount: r.amount,
+    reason: r.reason ?? undefined,
+    createdAt: r.created_at,
+    byName: r.created_by_name,
+    isSample: r.is_sample,
+    items: (r.refund_items ?? []).map((i) => ({ name: i.name, quantity: i.quantity, amount: i.amount })),
   }
 }
 
@@ -154,11 +176,19 @@ interface ShiftReportJson {
     cash_sales: number
     pay_in: number
     pay_out: number
+    cash_refunds?: number
     expected: number
     counted: number | null
     difference: number | null
   }
   movements: { id: string; type: string; amount: number; comment: string | null; created_at: string; created_by_name: string }[]
+  refunds?: {
+    count: number
+    total: number
+    cash: number
+    qr: number
+    list: { refund_no: string; receipt_no: string; method: string; amount: number; reason: string | null; created_at: string; created_by_name: string }[]
+  }
 }
 
 export function toShiftReport(raw: unknown): ShiftReport {
@@ -182,6 +212,7 @@ export function toShiftReport(raw: unknown): ShiftReport {
       cashSales: j.cash.cash_sales,
       payIn: j.cash.pay_in,
       payOut: j.cash.pay_out,
+      cashRefunds: j.cash.cash_refunds ?? 0,
       expected: j.cash.expected,
       counted: j.cash.counted ?? undefined,
       difference: j.cash.difference ?? undefined,
@@ -194,5 +225,21 @@ export function toShiftReport(raw: unknown): ShiftReport {
       createdAt: m.created_at,
       byName: m.created_by_name,
     })),
+    // Older databases (before the refunds file was run) have no refunds part
+    refunds: {
+      count: j.refunds?.count ?? 0,
+      total: j.refunds?.total ?? 0,
+      cash: j.refunds?.cash ?? 0,
+      qr: j.refunds?.qr ?? 0,
+      list: (j.refunds?.list ?? []).map((x) => ({
+        refundNo: x.refund_no,
+        receiptNo: x.receipt_no,
+        method: x.method as RefundMethod,
+        amount: x.amount,
+        reason: x.reason ?? undefined,
+        createdAt: x.created_at,
+        byName: x.created_by_name,
+      })),
+    },
   }
 }

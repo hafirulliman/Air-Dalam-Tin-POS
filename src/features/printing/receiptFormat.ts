@@ -6,7 +6,7 @@
  * encoder (escpos.ts) turns the very same lines into printer commands, so
  * what you preview is what prints.
  */
-import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
+import type { BusinessSettings, PaperWidth, Refund, Transaction } from '@/types'
 import { PAYMENT_LABELS } from '@/lib/format'
 
 export interface ReceiptLine {
@@ -91,8 +91,56 @@ export function buildReceipt(
     row('Cash', money(tx.cashReceived))
     row('Change', money(tx.change ?? 0))
   }
+  if (tx.refunds?.length) {
+    lines.push(divider())
+    for (const r of tx.refunds) row(`Refund ${r.refundNo}`, `-${money(r.amount)}`)
+    row('NET AFTER REFUNDS', `RM${money(tx.total - (tx.refundedTotal ?? 0))}`, { bold: true })
+  }
   lines.push(divider())
   if (business.receiptFooter) center(business.receiptFooter)
+  lines.push({ text: '', kind: 'feed' })
+  return lines
+}
+
+/** Slip printed when money is given back for some or all drinks of a sale */
+export function buildRefundReceipt(
+  refund: Refund,
+  business: BusinessSettings,
+  opts: { paperWidth: PaperWidth; showLogo: boolean; reprint?: boolean },
+): ReceiptLine[] {
+  const w = CHARS_PER_LINE[opts.paperWidth]
+  const lines: ReceiptLine[] = []
+  const divider = (): ReceiptLine => ({ text: '-'.repeat(w), kind: 'divider' })
+  const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
+    wrap(text, extra.large ? Math.floor(w / 2) : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
+  const row = (l: string, r: string, extra: Partial<ReceiptLine> = {}) => lines.push({ text: columns(l, r, w), ...extra })
+
+  if (opts.showLogo) lines.push({ text: '', kind: 'logo', align: 'center' })
+  center(business.name.toUpperCase(), { bold: true, large: true })
+  if (business.phone) center(`Tel: ${business.phone}`)
+  center('REFUND', { bold: true, large: true })
+  if (opts.reprint) center('*** REPRINT ***', { bold: true })
+  if (refund.isSample) center('*** TRAINING - NOT REAL ***', { bold: true })
+  lines.push(divider())
+
+  const d = new Date(refund.createdAt)
+  const date = d.toLocaleDateString('en-MY', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const time = d.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
+  row('Refund', refund.refundNo, { bold: true })
+  row('For receipt', refund.receiptNo)
+  row('Date', `${date} ${time}`)
+  row('By', refund.byName)
+  lines.push(divider())
+
+  for (const item of refund.items) {
+    wrap(item.name, w).forEach((t) => lines.push({ text: t }))
+    row(`  ${item.quantity} x`, `-${money(item.amount)}`)
+  }
+  lines.push(divider())
+  row('TOTAL REFUND', `RM${money(refund.amount)}`, { bold: true })
+  row('Refunded by', refund.method === 'cash' ? 'Cash' : 'QR Pay')
+  if (refund.reason) wrap(`Reason: ${refund.reason}`, w).forEach((t) => lines.push({ text: t }))
+  lines.push(divider())
   lines.push({ text: '', kind: 'feed' })
   return lines
 }

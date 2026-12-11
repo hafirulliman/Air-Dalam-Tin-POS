@@ -125,6 +125,70 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"refund_items": {
+                  Row: {
+                    "amount": number,"id": string,"name": string,"product_id": string | null,"quantity": number,"refund_id": string,"transaction_item_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"id"?: string,"name": string,"product_id"?: string | null,"quantity": number,"refund_id": string,"transaction_item_id"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"id"?: string,"name"?: string,"product_id"?: string | null,"quantity"?: number,"refund_id"?: string,"transaction_item_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "refund_items_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refund_items_refund_id_fkey"
+      columns: ["refund_id"]
+isOneToOne: false
+      referencedRelation: "refunds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refund_items_transaction_item_id_fkey"
+      columns: ["transaction_item_id"]
+isOneToOne: false
+      referencedRelation: "transaction_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"refunds": {
+                  Row: {
+                    "amount": number,"client_ref": string,"created_at": string,"created_by": string | null,"created_by_name": string,"id": string,"is_sample": boolean,"method": string,"reason": string | null,"receipt_no": string,"refund_no": string,"shift_id": string | null,"transaction_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"client_ref": string,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"id"?: string,"is_sample"?: boolean,"method": string,"reason"?: string | null,"receipt_no": string,"refund_no": string,"shift_id"?: string | null,"transaction_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"client_ref"?: string,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"id"?: string,"is_sample"?: boolean,"method"?: string,"reason"?: string | null,"receipt_no"?: string,"refund_no"?: string,"shift_id"?: string | null,"transaction_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "refunds_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_shift_id_fkey"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"shifts": {
                   Row: {
                     "closed_at": string | null,"closed_by": string | null,"closed_by_name": string | null,"counted_cash": number | null,"id": string,"is_sample": boolean,"note": string | null,"opened_at": string,"opened_by": string | null,"opened_by_name": string,"opening_cash": number,"shift_no": number,"status": string
@@ -185,14 +249,14 @@ isOneToOne: false
                   ]
                 },"transaction_items": {
                   Row: {
-                    "id": string,"line_total": number,"name": string,"product_id": string | null,"quantity": number,"transaction_id": string,"unit_price": number
+                    "id": string,"line_total": number,"name": string,"product_id": string | null,"quantity": number,"refunded_qty": number,"transaction_id": string,"unit_price": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"line_total": number,"name": string,"product_id"?: string | null,"quantity": number,"transaction_id": string,"unit_price": number
+                    "id"?: string,"line_total": number,"name": string,"product_id"?: string | null,"quantity": number,"refunded_qty"?: number,"transaction_id": string,"unit_price": number
                   }
                   Update: {
-                    "id"?: string,"line_total"?: number,"name"?: string,"product_id"?: string | null,"quantity"?: number,"transaction_id"?: string,"unit_price"?: number
+                    "id"?: string,"line_total"?: number,"name"?: string,"product_id"?: string | null,"quantity"?: number,"refunded_qty"?: number,"transaction_id"?: string,"unit_price"?: number
                   }
                   Relationships: [
                     {
@@ -211,14 +275,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"receipt_no": string,"recorded_at": string,"shift_id": string | null,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
+                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"receipt_no": string,"recorded_at": string,"refunded_total": number,"shift_id": string | null,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"receipt_no": string,"recorded_at"?: string,"shift_id"?: string | null,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"receipt_no": string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"receipt_no"?: string,"recorded_at"?: string,"shift_id"?: string | null,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"receipt_no"?: string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -285,6 +349,9 @@ isOneToOne: false
                            },
 "open_shift":
 { Args: { "p_is_sample"?: boolean,"p_opening_cash": number }; Returns: string
+                           },
+"refund_sale":
+{ Args: { "p_client_ref": string,"p_items": Json,"p_method": string,"p_reason"?: string,"p_transaction_id": string }; Returns: string
                            },
 "shift_summary":
 { Args: { "p_shift_id": string }; Returns: Json

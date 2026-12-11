@@ -18,7 +18,7 @@ import {
   type TransactionRow,
 } from './mappers'
 
-const TX_SELECT = '*, transaction_items(*)'
+const TX_SELECT = '*, transaction_items(*), refunds(*, refund_items(*))'
 const PAGE = 1000 // Supabase returns at most 1000 rows per request
 
 /** Result of a query that must return data */
@@ -204,7 +204,7 @@ export async function countSampleSales(): Promise<number> {
 
 /* ---------------------------- Inventory ---------------------------- */
 
-export async function rpcAdjustStock(productId: string, type: Exclude<StockMovementType, 'sale' | 'void'>, amount: number, note?: string) {
+export async function rpcAdjustStock(productId: string, type: Exclude<StockMovementType, 'sale' | 'void' | 'refund'>, amount: number, note?: string) {
   return check(await supabase.rpc('adjust_stock', { p_product_id: productId, p_type: type, p_amount: amount, p_note: note ?? undefined }))
 }
 
@@ -259,6 +259,30 @@ export async function rpcAddCashMovement(req: {
       p_amount: req.amount,
       p_comment: req.comment || undefined,
       p_is_sample: req.sample,
+    }),
+  )
+}
+
+/* ------------------------------ Refunds ---------------------------- */
+
+/**
+ * Refund some or all drinks of a sale (owner only). The database works out
+ * the amount from the original sale. clientRef makes a retried tap count once.
+ */
+export async function rpcRefundSale(req: {
+  clientRef: string
+  transactionId: string
+  items: { itemId: string; quantity: number }[]
+  method: 'cash' | 'qr'
+  reason: string
+}): Promise<string> {
+  return check(
+    await supabase.rpc('refund_sale', {
+      p_client_ref: req.clientRef,
+      p_transaction_id: req.transactionId,
+      p_items: req.items.map((i) => ({ item_id: i.itemId, quantity: i.quantity })),
+      p_method: req.method,
+      p_reason: req.reason || undefined,
     }),
   )
 }

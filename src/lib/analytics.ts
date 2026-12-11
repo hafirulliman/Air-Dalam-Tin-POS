@@ -33,9 +33,24 @@ export function inRange(t: Transaction, range: { start: Date; end: Date }): bool
   return at >= range.start.getTime() && at < range.end.getTime()
 }
 
-/** Completed (non-voided) sales inside a range */
+/** What the sale is worth after refunds (sen) */
+export function netTotal(t: Transaction): number {
+  return t.total - (t.refundedTotal ?? 0)
+}
+
+/** Drinks still sold on a line after refunds, and their share of the line total */
+function netLine(i: Transaction['items'][number]): { quantity: number; revenue: number } {
+  const quantity = i.quantity - (i.refundedQty ?? 0)
+  return { quantity, revenue: i.quantity ? Math.round((i.lineTotal * quantity) / i.quantity) : 0 }
+}
+
+function fullyRefunded(t: Transaction): boolean {
+  return t.items.length > 0 && t.items.every((i) => (i.refundedQty ?? 0) >= i.quantity)
+}
+
+/** Completed sales inside a range (voided and fully refunded sales left out) */
 export function filterSales(transactions: Transaction[], range: { start: Date; end: Date }): Transaction[] {
-  return transactions.filter((t) => t.status === 'completed' && inRange(t, range))
+  return transactions.filter((t) => t.status === 'completed' && !fullyRefunded(t) && inRange(t, range))
 }
 
 export function summarize(transactions: Transaction[], range: DateRange, now = new Date()): SalesSummary {
@@ -47,15 +62,17 @@ export function summarize(transactions: Transaction[], range: DateRange, now = n
   let discount = 0
 
   for (const t of sales) {
-    revenue += t.total
+    revenue += netTotal(t)
     discount += t.discount
-    byPayment[t.paymentMethod].revenue += t.total
+    byPayment[t.paymentMethod].revenue += netTotal(t)
     byPayment[t.paymentMethod].orders += 1
     for (const i of t.items) {
-      units += i.quantity
+      const line = netLine(i)
+      if (!line.quantity) continue
+      units += line.quantity
       const stat = products.get(i.productId) ?? { productId: i.productId, name: i.name, quantity: 0, revenue: 0 }
-      stat.quantity += i.quantity
-      stat.revenue += i.lineTotal
+      stat.quantity += line.quantity
+      stat.revenue += line.revenue
       products.set(i.productId, stat)
     }
   }
@@ -86,7 +103,7 @@ function buildTrend(sales: Transaction[], range: DateRange, now: Date): TrendPoi
       const h = new Date(t.createdAt).getHours()
       const p = points[h - 9]
       if (p) {
-        p.value += t.total
+        p.value += netTotal(t)
         p.orders += 1
       }
     }
@@ -104,7 +121,7 @@ function buildTrend(sales: Transaction[], range: DateRange, now: Date): TrendPoi
       const idx = Math.floor((new Date(t.createdAt).getTime() - first) / 86400000)
       const p = points[idx]
       if (p) {
-        p.value += t.total
+        p.value += netTotal(t)
         p.orders += 1
       }
     }
@@ -128,8 +145,8 @@ export function changeVsPrevious(
   const current = filterSales(transactions, { start: range.start, end: new Date(Math.min(range.end.getTime(), now.getTime())) })
   const prev = filterSales(transactions, previousRange(range, now))
   const quick = (list: Transaction[]) => {
-    const revenue = list.reduce((s, t) => s + t.total, 0)
-    const units = list.reduce((s, t) => s + t.items.reduce((a, i) => a + i.quantity, 0), 0)
+    const revenue = list.reduce((s, t) => s + netTotal(t), 0)
+    const units = list.reduce((s, t) => s + t.items.reduce((a, i) => a + netLine(i).quantity, 0), 0)
     return { revenue, orders: list.length, units, averageOrder: list.length ? revenue / list.length : 0 }
   }
   const a = pick(quick(current))
@@ -151,7 +168,7 @@ export function salesByHour(sales: Transaction[]): HourStat[] {
   for (const t of sales) {
     const s = out[new Date(t.createdAt).getHours() - 9]
     if (s) {
-      s.revenue += t.total
+      s.revenue += netTotal(t)
       s.orders += 1
     }
   }
@@ -174,8 +191,9 @@ export function salesByCategory(sales: Transaction[], products: Product[], categ
     for (const i of t.items) {
       const stat = stats.get(productCat.get(i.productId) ?? '')
       if (stat) {
-        stat.quantity += i.quantity
-        stat.revenue += i.lineTotal
+        const line = netLine(i)
+        stat.quantity += line.quantity
+        stat.revenue += line.revenue
       }
     }
   }

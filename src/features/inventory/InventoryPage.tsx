@@ -26,9 +26,10 @@ const MOVEMENT_META: Record<StockMovementType, { label: string; tone: Tone }> = 
   adjustment: { label: 'Count', tone: 'violet' },
   wastage: { label: 'Wastage', tone: 'warning' },
   void: { label: 'Void', tone: 'neutral' },
+  refund: { label: 'Refund', tone: 'neutral' },
 }
 
-type AdjustType = Exclude<StockMovementType, 'sale' | 'void'>
+type AdjustType = Exclude<StockMovementType, 'sale' | 'void' | 'refund'>
 
 function AdjustDialog({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast()

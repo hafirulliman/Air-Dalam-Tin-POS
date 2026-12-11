@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { netTotal } from '@/lib/analytics'
 import { Link } from 'react-router-dom'
 import { CloudOff, Download, ReceiptText } from 'lucide-react'
 import type { PaymentMethod } from '@/types'
@@ -54,7 +55,7 @@ export function SalesHistoryPage() {
   )
 
   const completed = filtered.filter((t) => t.status === 'completed')
-  const revenue = completed.reduce((s, t) => s + t.total, 0)
+  const revenue = completed.reduce((s, t) => s + netTotal(t), 0)
 
   // Group the visible page by day
   const groups = useMemo(() => {
@@ -67,7 +68,7 @@ export function SalesHistoryPage() {
         out.push(g)
       }
       g.items.push(t)
-      if (t.status === 'completed') g.total += t.total
+      if (t.status === 'completed') g.total += netTotal(t)
     }
     return out
   }, [filtered, limit])

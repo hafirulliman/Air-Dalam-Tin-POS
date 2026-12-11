@@ -231,7 +231,7 @@ export async function deleteCategory(id: string) {
 /* Inventory & settings                                                */
 /* ------------------------------------------------------------------ */
 
-export async function adjustStock(input: { productId: string; type: Exclude<StockMovementType, 'sale' | 'void'>; amount: number; note?: string }) {
+export async function adjustStock(input: { productId: string; type: Exclude<StockMovementType, 'sale' | 'void' | 'refund'>; amount: number; note?: string }) {
   const stock = await api.rpcAdjustStock(input.productId, input.type, input.amount, input.note)
   const p = state.products.find((x) => x.id === input.productId)
   if (p) applyRemote('products', { ...p, stock, trackStock: true })

@@ -327,7 +327,8 @@ test('close shift: report is calculated from the saved sales; selling needs a ne
   assert.match(refused.error.message, /No shift is open/)
 
   // …but a sale made offline during the shift still lands in that shift
-  const during = new Date(new Date(r.shift.closed_at).getTime() - 1000).toISOString()
+  const opened = new Date(r.shift.opened_at).getTime()
+  const during = new Date((opened + new Date(r.shift.closed_at).getTime()) / 2).toISOString()
   const late = await cashier.rpc('complete_sale', {
     p_client_ref: randomUUID(), p_items: [{ product_id: product.id, quantity: 1 }], p_payment_method: 'qr',
     p_offline: true, p_created_at: during,
@@ -343,4 +344,77 @@ test('close shift: report is calculated from the saved sales; selling needs a ne
   assert.ifError(next.error)
   const { data: s2 } = await admin.from('shifts').select('shift_no').eq('id', next.data).single()
   assert.equal(s2.shift_no, shift.shift_no + 1)
+})
+
+test('refunds: owner picks drinks, amount comes from the sale, never refunded twice', async () => {
+  const stockBefore = (await admin.from('products').select('stock').eq('id', stockProduct.id).single()).data.stock
+  const sale = await cashier.rpc('complete_sale', {
+    p_client_ref: randomUUID(),
+    p_items: [{ product_id: product.id, quantity: 2 }, { product_id: stockProduct.id, quantity: 1 }],
+    p_payment_method: 'cash', p_cash_received: 10000, p_discount_type: 'percent', p_discount_value: 10,
+  })
+  assert.ifError(sale.error)
+  const { data: tx } = await admin.from('transactions').select('*, transaction_items(*)').eq('id', sale.data).single()
+  const a = tx.transaction_items.find((i) => i.product_id === product.id)
+  const b = tx.transaction_items.find((i) => i.product_id === stockProduct.id)
+  const shiftId = tx.shift_id
+  const expectedBefore = (await owner.rpc('shift_summary', { p_shift_id: shiftId })).data.cash.expected
+
+  // Cashiers cannot refund
+  const byCashier = await cashier.rpc('refund_sale', {
+    p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: a.id, quantity: 1 }], p_method: 'cash',
+  })
+  assert.ok(byCashier.error)
+
+  // Refund one of the two drinks by QR (amount includes the 10% discount)
+  const first = { p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: a.id, quantity: 1 }], p_method: 'qr', p_reason: 'Spilled' }
+  const r1 = await owner.rpc('refund_sale', first)
+  assert.ifError(r1.error)
+  assert.equal((await owner.rpc('refund_sale', first)).data, r1.data, 'same client_ref → same refund')
+  const { data: rf1 } = await admin.from('refunds').select('*').eq('id', r1.data).single()
+  assert.equal(rf1.amount, Math.round((a.unit_price * tx.total) / tx.subtotal))
+  assert.match(rf1.refund_no, /^RF-\d{6}$/)
+  assert.equal(rf1.shift_id, shiftId)
+
+  // Cannot refund more than was bought, cannot void after a refund
+  const tooMany = await owner.rpc('refund_sale', {
+    p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: a.id, quantity: 2 }], p_method: 'cash',
+  })
+  assert.match(tooMany.error.message, /Only 1/)
+  const v = await owner.rpc('void_sale', { p_transaction_id: tx.id })
+  assert.match(v.error.message, /already refunded/)
+
+  // Refund everything left in cash: total refunded equals what was paid, stock comes back
+  const r2 = await owner.rpc('refund_sale', {
+    p_client_ref: randomUUID(), p_transaction_id: tx.id,
+    p_items: [{ item_id: a.id, quantity: 1 }, { item_id: b.id, quantity: 1 }], p_method: 'cash',
+  })
+  assert.ifError(r2.error)
+  const { data: after } = await admin.from('transactions').select('refunded_total, transaction_items(refunded_qty, quantity)').eq('id', tx.id).single()
+  assert.equal(after.refunded_total, tx.total)
+  assert.ok(after.transaction_items.every((i) => i.refunded_qty === i.quantity))
+  const { data: rf2 } = await admin.from('refunds').select('amount').eq('id', r2.data).single()
+  assert.equal(rf1.amount + rf2.amount, tx.total)
+  const stockAfter = (await admin.from('products').select('stock').eq('id', stockProduct.id).single()).data.stock
+  assert.equal(stockAfter, stockBefore, 'refunded drink is back in stock')
+  const none = await owner.rpc('refund_sale', {
+    p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: b.id, quantity: 1 }], p_method: 'qr',
+  })
+  assert.match(none.error.message, /Only 0/)
+
+  // Shift report: refunds counted, cash refunds lower the expected cash
+  const s = (await owner.rpc('shift_summary', { p_shift_id: shiftId })).data
+  assert.equal(s.refunds.count, 2)
+  assert.equal(s.refunds.total, tx.total)
+  assert.equal(s.refunds.cash, rf2.amount)
+  assert.equal(s.refunds.qr, rf1.amount)
+  assert.equal(s.cash.cash_refunds, rf2.amount)
+  assert.equal(s.cash.expected, expectedBefore - rf2.amount)
+  assert.equal(s.refunds.list[0].reason, 'Spilled')
+})
+
+test('refund lines add up exactly to the refund amount', async () => {
+  const { data } = await admin.from('refunds').select('amount, refund_items(amount)')
+  assert.ok(data.length >= 2)
+  for (const r of data) assert.equal(r.refund_items.reduce((s, i) => s + i.amount, 0), r.amount)
 })

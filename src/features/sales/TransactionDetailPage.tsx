@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Ban, Calendar, Clock, FlaskConical, Printer, ReceiptText, User } from 'lucide-react'
+import { ArrowLeft, Ban, Calendar, Clock, FlaskConical, Printer, ReceiptText, Undo2, User } from 'lucide-react'
 import type { PaperWidth } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { ProductImage } from '@/components/brand/DrinkCup'
@@ -21,6 +21,7 @@ import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
 import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
+import { RefundDialog, usePrintRefund } from './RefundDialog'
 
 export function TransactionDetailPage() {
   const { id } = useParams()
@@ -32,6 +33,9 @@ export function TransactionDetailPage() {
   const { toast } = useToast()
   const [paper, setPaper] = useState<PaperWidth>(printer.paperWidth)
   const [confirmVoid, setConfirmVoid] = useState(false)
+  const [refundKey, setRefundKey] = useState(0)
+  const [refundOpen, setRefundOpen] = useState(false)
+  const printRefund = usePrintRefund()
   const isOwner = user.role === 'owner'
 
   if (loading && !tx) {
@@ -72,6 +76,10 @@ export function TransactionDetailPage() {
   const PayIcon = PAYMENT_ICONS[tx.paymentMethod]
   const byId = new Map(products.map((p) => [p.id, p]))
   const units = tx.items.reduce((s, i) => s + i.quantity, 0)
+  const refunds = tx.refunds ?? []
+  const refunded = tx.refundedTotal ?? 0
+  const canRefund = isOwner && tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
+  const canVoid = isOwner && tx.status === 'completed' && refunds.length === 0
 
   const reprint = async () => {
     try {
@@ -111,6 +119,7 @@ export function TransactionDetailPage() {
                 <div className="flex items-center gap-2">
                   <h1 className="text-xl font-bold text-text tabular">#{tx.receiptNo}</h1>
                   <Badge tone={tx.status === 'completed' ? 'success' : 'danger'}>{tx.status === 'completed' ? 'Completed' : 'Voided'}</Badge>
+                  {refunded > 0 && <Badge tone="warning">{refunded >= tx.total ? 'Refunded' : 'Part refunded'}</Badge>}
                 </div>
                 <p className="mt-1 text-sm text-muted">{units} items</p>
                 {tx.isSample && (
@@ -142,6 +151,29 @@ export function TransactionDetailPage() {
             </dl>
           </Card>
 
+          {refunds.length > 0 && (
+            <Card>
+              <CardHeader title="Refunds" subtitle={`${refunds.length} refund${refunds.length === 1 ? '' : 's'} · ${formatRM(refunded)} given back`} />
+              <ul className="mt-3 divide-y divide-line border-t border-line">
+                {refunds.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-text tabular">
+                        {r.refundNo} · {r.method === 'cash' ? 'Cash' : 'QR Pay'}
+                      </div>
+                      <div className="truncate text-xs text-muted">
+                        {formatDate(r.createdAt)} {formatTime(r.createdAt)} · {r.byName} · {r.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+                        {r.reason ? ` · ${r.reason}` : ''}
+                      </div>
+                    </div>
+                    <div className="text-sm font-bold text-warning-ink tabular">-{formatRM(r.amount)}</div>
+                    <Button size="sm" variant="ghost" aria-label={`Print ${r.refundNo}`} icon={<Printer className="size-4" />} onClick={() => void printRefund(r, { reprint: true })} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           {tx.status === 'voided' && (
             <Notice tone="warning">This sale was voided. It is not counted in sales totals or reports.</Notice>
           )}
@@ -162,7 +194,10 @@ export function TransactionDetailPage() {
                         {i.quantity} × {formatRM(i.unitPrice)}
                       </div>
                     </div>
-                    <div className="text-sm font-bold text-text tabular">{formatRM(i.lineTotal)}</div>
+                    <div className="text-right">
+                      <div className="text-sm font-bold text-text tabular">{formatRM(i.lineTotal)}</div>
+                      {(i.refundedQty ?? 0) > 0 && <div className="text-[11px] font-medium text-warning-ink">{i.refundedQty} refunded</div>}
+                    </div>
                   </li>
                 )
               })}
@@ -171,6 +206,12 @@ export function TransactionDetailPage() {
               <KeyValue label="Subtotal" value={formatRM(tx.subtotal)} />
               <KeyValue label="Discount" value={`-${formatRM(tx.discount)}`} />
               <KeyValue label="Total" value={formatRM(tx.total)} strong />
+              {refunded > 0 && (
+                <>
+                  <KeyValue label="Refunded" value={`-${formatRM(refunded)}`} />
+                  <KeyValue label="Net after refunds" value={formatRM(tx.total - refunded)} strong />
+                </>
+              )}
               {tx.paymentMethod === 'cash' && tx.cashReceived !== undefined && (
                 <>
                   <KeyValue label="Cash received" value={formatRM(tx.cashReceived)} />
@@ -203,12 +244,32 @@ export function TransactionDetailPage() {
           {printer.mode === 'preview' && (
             <p className="mt-2 text-center text-[11px] text-subtle">Printer is in test mode: nothing is sent to a printer.</p>
           )}
-          {isOwner && tx.status === 'completed' && (
+          {canRefund && (
+            <Button
+              variant="danger"
+              block
+              className="mt-2"
+              icon={<Undo2 className="size-4" />}
+              onClick={() => {
+                setRefundKey((k) => k + 1)
+                setRefundOpen(true)
+              }}
+            >
+              Refund drinks
+            </Button>
+          )}
+          {canVoid && (
             <Button variant="ghost" block className="mt-2 text-danger-ink" icon={<Ban className="size-4" />} onClick={() => setConfirmVoid(true)}>
               Void this sale
             </Button>
           )}
+          {isOwner && (canRefund || canVoid) && (
+            <p className="mt-2 text-center text-[11px] text-subtle">
+              <b>Refund</b> gives money back for some or all drinks. <b>Void</b> cancels a sale entered by mistake (no refunds yet).
+            </p>
+          )}
         </Card>
+        <RefundDialog key={refundKey} tx={tx} open={refundOpen} onClose={() => setRefundOpen(false)} onDone={reload} />
         <ConfirmDialog
           open={confirmVoid}
           title={`Void #${tx.receiptNo}?`}

@@ -6,7 +6,7 @@ const money = (sen: number | undefined) => (sen === undefined ? '' : (sen / 100)
 
 export function exportTransactionsCSV(list: Transaction[], label: string) {
   const csv = toCSV(
-    ['Receipt No', 'Date', 'Time', 'Status', 'Payment Method', 'Items', 'Units', 'Subtotal (RM)', 'Discount (RM)', 'Total (RM)', 'Cash Received (RM)', 'Change (RM)', 'Cashier'],
+    ['Receipt No', 'Date', 'Time', 'Status', 'Payment Method', 'Items', 'Units', 'Subtotal (RM)', 'Discount (RM)', 'Total (RM)', 'Refunded (RM)', 'Net (RM)', 'Cash Received (RM)', 'Change (RM)', 'Cashier'],
     list.map((t) => {
       const d = new Date(t.createdAt)
       return [
@@ -20,6 +20,8 @@ export function exportTransactionsCSV(list: Transaction[], label: string) {
         money(t.subtotal),
         money(t.discount),
         money(t.total),
+        money(t.refundedTotal ?? 0),
+        money(t.total - (t.refundedTotal ?? 0)),
         money(t.cashReceived),
         money(t.change),
         t.cashierName,

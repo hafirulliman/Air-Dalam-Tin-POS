@@ -143,10 +143,17 @@ export function CloseShiftDialog({ shift, open, onClose }: { shift: Shift; open:
               {summary.payments.map((p) => (
                 <KeyValue key={p.method} label={`${p.label} (${p.orders})`} value={formatRM(p.total)} />
               ))}
+              {summary.refunds.count > 0 && (
+                <>
+                  <KeyValue label={`Refunds (${summary.refunds.count})`} value={`−${formatRM(summary.refunds.total)}`} />
+                  <KeyValue label="Net after refunds" value={formatRM(summary.sales.net - summary.refunds.total)} strong />
+                </>
+              )}
             </div>
             <div className="rounded-2xl border border-line bg-raised/50 px-4 py-2">
               <KeyValue label="Opening cash" value={formatRM(summary.cash.opening)} />
               <KeyValue label="Cash sales" value={formatRM(summary.cash.cashSales)} />
+              {summary.cash.cashRefunds > 0 && <KeyValue label="Cash refunds" value={`−${formatRM(summary.cash.cashRefunds)}`} />}
               {summary.cash.payIn > 0 && <KeyValue label="Pay in" value={`+${formatRM(summary.cash.payIn)}`} />}
               {summary.cash.payOut > 0 && <KeyValue label="Pay out" value={`−${formatRM(summary.cash.payOut)}`} />}
               <KeyValue label="Expected cash in drawer" value={formatRM(summary.cash.expected)} strong />
