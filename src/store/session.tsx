@@ -37,6 +37,19 @@ function cachedProfile(id: string): AppUser | null {
   }
 }
 
+/** Explains database setup problems in plain words, keeping the technical detail for support */
+function describeSetupError(e: unknown): string {
+  const err = e as { code?: string; message?: string }
+  const detail = [err?.code, err?.message].filter(Boolean).join(' ')
+  if (err?.code === '42501') {
+    return `Signed in, but the app is not allowed to read the database tables. Run the database file supabase/migrations/20261212000001_explicit_grants.sql in the Supabase SQL Editor. (${detail})`
+  }
+  if (err?.code === '42P01' || err?.code === 'PGRST205') {
+    return `Signed in, but the database tables are missing. Run the database setup file in the Supabase SQL Editor. (${detail})`
+  }
+  return `Signed in, but your account could not be loaded: ${detail || 'unknown error'}`
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [user, setUser] = useState<AppUser | null>(null)
@@ -47,13 +60,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     async function enter(userId: string, accessToken: string) {
       let profile: AppUser | null = null
+      let loadError: string | null = null
       try {
         profile = await fetchProfile(userId)
       } catch (e) {
         // Offline start: use the profile saved on this device
         if (isNetworkError(e)) profile = cachedProfile(userId)
+        else loadError = describeSetupError(e)
       }
       if (cancelled) return
+      if (loadError) {
+        setNotice(loadError)
+        await supabase.auth.signOut()
+        return
+      }
       if (!profile || !profile.active) {
         setNotice(profile ? 'This account has been disabled by the owner.' : 'This account has no profile yet. Ask the owner to check Users.')
         await supabase.auth.signOut()

@@ -50,7 +50,11 @@ You will set up two free services:
 2. Open the file [`supabase/migrations/20261211000001_init.sql`](supabase/migrations/20261211000001_init.sql) in this repository on GitHub, click **Raw**, select everything and copy it.
 3. Paste it into the SQL Editor and click **Run**. It should say *Success. No rows returned*.
 
+4. Click **New query** again and do the same with the second file, [`supabase/migrations/20261212000001_explicit_grants.sql`](supabase/migrations/20261212000001_explicit_grants.sql). It gives signed-in users access to the tables (the security rules still apply). Some new Supabase projects don't grant this automatically. This file is safe to run more than once.
+
 This creates the tables, the security rules (Row Level Security), the sale-saving function, live updates, the photo storage, and your starting menu (10 drinks in 7 categories), which you can edit later in the app.
+
+> If login says *"not allowed to read the database tables"* or *"This account has no profile yet"*, run the second file. It also creates missing profiles, and makes the oldest account the owner if there is no owner yet.
 
 > Developers can do the same with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
 
