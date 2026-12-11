@@ -1,10 +1,11 @@
 -- =====================================================================
 -- Refunds (run AFTER 20261214000001_shifts.sql)
 --
--- The owner can refund a whole sale or only some drinks in it, and choose
--- to give the money back in cash or by QR. Void (cancel the whole sale)
--- stays as before; a sale that has a refund can no longer be voided, and
--- a voided sale cannot be refunded.
+-- The owner (any sale) or a cashier (today's sales only) can refund a whole
+-- sale or only some drinks in it, and choose to give the money back in cash
+-- or by QR. Void (owner only) cancels a whole sale entered by mistake.
+-- A sale that has a refund can no longer be voided, and a voided sale
+-- cannot be refunded.
 --
 -- * The refund amount is calculated by the database from the original
 --   sale (including its discount), never sent by the device.
@@ -74,7 +75,7 @@ alter table public.stock_movements add constraint stock_movements_type_check
   check (type in ('restock', 'sale', 'adjustment', 'wastage', 'void', 'refund'));
 
 -- ---------------------------------------------------------------------
--- refund_sale — owner only
+-- refund_sale — owner: any sale; cashier: today's sales
 -- p_items: [{"item_id": "<transaction_items.id>", "quantity": 1}, ...]
 -- ---------------------------------------------------------------------
 create or replace function public.refund_sale(
@@ -111,8 +112,8 @@ declare
   v_part integer;
 begin
   select * into v_profile from public.profiles where id = auth.uid() and active;
-  if v_profile.id is null or v_profile.role <> 'owner' then
-    raise exception 'Only the owner can refund a sale.' using errcode = '42501';
+  if v_profile.id is null then
+    raise exception 'Not allowed: please sign in with an active account.' using errcode = '42501';
   end if;
 
   -- Idempotency: the same refund submitted twice returns the first one
@@ -138,6 +139,10 @@ begin
   end if;
   if v_tx.status = 'voided' then
     raise exception 'This sale was voided, so it cannot be refunded.' using errcode = 'P0001';
+  end if;
+  -- A cashier can refund only today's sales (the same sales a cashier can see)
+  if v_profile.role <> 'owner' and v_tx.created_at < public.business_today_start() then
+    raise exception 'Cashiers can refund only today''s sales. Ask the owner to refund older sales.' using errcode = '42501';
   end if;
 
   select id into v_shift_id from public.shifts where status = 'open' and is_sample = v_tx.is_sample;
