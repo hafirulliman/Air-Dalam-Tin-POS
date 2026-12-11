@@ -25,8 +25,6 @@ export function Menu({ label, items, className }: { label: string; items: MenuIt
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
-    // Focus the first action so keyboard users land inside the menu
-    root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
     return () => {
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
@@ -43,7 +41,7 @@ export function Menu({ label, items, className }: { label: string; items: MenuIt
           id={id}
           role="menu"
           aria-label={label}
-          className="absolute top-full right-0 z-30 mt-1 w-64 overflow-hidden rounded-xl border border-line bg-card py-1 shadow-pop"
+          className="absolute top-full right-0 z-30 mt-1.5 w-56 rounded-2xl border border-line-strong bg-raised p-1.5 shadow-pop"
         >
           {items.map((item) => (
             <button
@@ -55,13 +53,11 @@ export function Menu({ label, items, className }: { label: string; items: MenuIt
                 setOpen(false)
                 item.onSelect()
               }}
-              className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-raised focus:bg-raised focus:outline-none disabled:opacity-40"
+              title={item.description}
+              className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-text transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none active:bg-hover disabled:opacity-40"
             >
-              {item.icon && <span className="mt-0.5 text-muted">{item.icon}</span>}
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-text">{item.label}</span>
-                {item.description && <span className="block text-xs text-muted">{item.description}</span>}
-              </span>
+              {item.icon && <span className="shrink-0 text-muted">{item.icon}</span>}
+              <span className="truncate">{item.label}</span>
             </button>
           ))}
         </div>
