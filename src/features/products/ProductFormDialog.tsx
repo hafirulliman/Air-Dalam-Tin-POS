@@ -153,41 +153,47 @@ export function ProductFormDialog({
       title={product ? 'Edit product' : 'Add product'}
       size="lg"
       footer={
-        <div className="flex flex-wrap items-center gap-2">
-          {product && !product.archived && (
-            <Button
-              variant="ghost"
-              icon={<Archive className="size-4" />}
-              disabled={saving}
-              onClick={() =>
-                void run('Not archived', () => setProductArchived(product.id, true), () =>
-                  toast({ tone: 'info', title: 'Product archived', description: 'Hidden from the POS. Sales history is kept.' }),
-                )
-              }
-            >
-              Archive
-            </Button>
+        // Phone: two neat rows (Archive/Delete, then Cancel/Save at the bottom).
+        // Tablet and up: one row, main actions on the right.
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {product && (
+            <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex">
+              {!product.archived && (
+                <Button
+                  variant="outline"
+                  icon={<Archive className="size-4" />}
+                  disabled={saving}
+                  onClick={() =>
+                    void run('Not archived', () => setProductArchived(product.id, true), () =>
+                      toast({ tone: 'info', title: 'Product archived', description: 'Hidden from the POS. Sales history is kept.' }),
+                    )
+                  }
+                >
+                  Archive
+                </Button>
+              )}
+              {product.archived && (
+                <Button
+                  variant="outline"
+                  icon={<ArchiveRestore className="size-4" />}
+                  disabled={saving}
+                  onClick={() =>
+                    void run('Not restored', () => setProductArchived(product.id, false), () =>
+                      toast({ tone: 'success', title: 'Product restored', description: 'Enable it to show it on the POS again.' }),
+                    )
+                  }
+                >
+                  Restore
+                </Button>
+              )}
+              {!hasSales && (
+                <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>
+                  Delete
+                </Button>
+              )}
+            </div>
           )}
-          {product?.archived && (
-            <Button
-              variant="ghost"
-              icon={<ArchiveRestore className="size-4" />}
-              disabled={saving}
-              onClick={() =>
-                void run('Not restored', () => setProductArchived(product.id, false), () =>
-                  toast({ tone: 'success', title: 'Product restored', description: 'Enable it to show it on the POS again.' }),
-                )
-              }
-            >
-              Restore
-            </Button>
-          )}
-          {product && !hasSales && (
-            <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>
-              Delete
-            </Button>
-          )}
-          <div className="ml-auto flex gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
