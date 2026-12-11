@@ -158,5 +158,28 @@ export interface ShiftReport {
   }
   payments: { method: PaymentMethod; label: string; orders: number; total: number }[]
   items: { name: string; quantity: number; total: number }[]
-  cash: { opening: number; cashSales: number; expected: number; counted?: number; difference?: number }
+  cash: {
+    opening: number
+    cashSales: number
+    /** Cash put into the drawer during the shift */
+    payIn: number
+    /** Cash taken out of the drawer during the shift (e.g. paying a supplier) */
+    payOut: number
+    /** opening + cash sales + pay in − pay out */
+    expected: number
+    counted?: number
+    difference?: number
+  }
+  movements: CashMovement[]
+}
+
+/** Pay in / pay out during a shift */
+export interface CashMovement {
+  id: string
+  type: 'pay_in' | 'pay_out'
+  /** sen */
+  amount: number
+  comment?: string
+  createdAt: string
+  byName: string
 }

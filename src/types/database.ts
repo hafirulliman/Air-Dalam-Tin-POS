@@ -37,6 +37,32 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"cash_movements": {
+                  Row: {
+                    "amount": number,"client_ref": string,"comment": string | null,"created_at": string,"created_by": string | null,"created_by_name": string,"id": string,"shift_id": string,"type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"client_ref": string,"comment"?: string | null,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"id"?: string,"shift_id": string,"type": string
+                  }
+                  Update: {
+                    "amount"?: number,"client_ref"?: string,"comment"?: string | null,"created_at"?: string,"created_by"?: string | null,"created_by_name"?: string,"id"?: string,"shift_id"?: string,"type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cash_movements_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cash_movements_shift_id_fkey"
+      columns: ["shift_id"]
+isOneToOne: false
+      referencedRelation: "shifts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"categories": {
                   Row: {
                     "active": boolean,"created_at": string,"id": string,"name": string,"sort_order": number
@@ -227,7 +253,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "adjust_stock":
+            "add_cash_movement":
+{ Args: { "p_amount": number,"p_client_ref": string,"p_comment"?: string,"p_is_sample"?: boolean,"p_type": string }; Returns: string
+                           },
+"adjust_stock":
 { Args: { "p_amount": number,"p_note"?: string,"p_product_id": string,"p_type": string }; Returns: number
                            },
 "business_today_start":

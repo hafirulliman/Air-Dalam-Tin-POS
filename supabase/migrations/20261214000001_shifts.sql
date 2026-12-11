@@ -5,6 +5,9 @@
 -- already in the drawer (opening cash). Every sale is attached to the open
 -- shift. At closing time the cashier counts the cash, closes the shift and
 -- prints the close-shift report (sales, payments, expected vs counted cash).
+-- During the shift, cash put into the drawer (pay in) or taken out of it
+-- (pay out, e.g. paying the ice supplier) is recorded too, so the expected
+-- cash on the report stays correct.
 --
 -- * Only one shift can be open at a time (one for real sales, one for
 --   training mode).
@@ -45,6 +48,22 @@ alter table public.transactions add column if not exists shift_id uuid reference
 alter table public.transactions add column if not exists recorded_at timestamptz not null default now();
 create index if not exists transactions_shift_idx on public.transactions (shift_id);
 
+-- Cash management: pay in / pay out during a shift
+create table if not exists public.cash_movements (
+  id uuid primary key default gen_random_uuid(),
+  shift_id uuid not null references public.shifts (id) on delete cascade,
+  -- Generated on the device; the same value twice = the same entry
+  client_ref uuid not null unique,
+  type text not null check (type in ('pay_in', 'pay_out')),
+  amount integer not null check (amount between 1 and 10000000),
+  comment text check (comment is null or length(comment) <= 120),
+  created_at timestamptz not null default now(),
+  created_by uuid references public.profiles (id) on delete set null,
+  created_by_name text not null default ''
+);
+create index if not exists cash_movements_shift_idx on public.cash_movements (shift_id, created_at);
+alter table public.cash_movements enable row level security;
+
 alter table public.shifts enable row level security;
 
 -- Owner sees every shift; a cashier sees the open shift and recent ones.
@@ -55,6 +74,14 @@ create policy "shifts: owner or recent" on public.shifts
   using (public.is_owner() or (public.is_staff() and (status = 'open' or opened_at >= now() - interval '2 days')));
 
 grant select on public.shifts to authenticated;
+
+-- Pay in / pay out: visible with their shift; written only through add_cash_movement()
+drop policy if exists "cash movements: follow shift" on public.cash_movements;
+create policy "cash movements: follow shift" on public.cash_movements
+  for select to authenticated
+  using (exists (select 1 from public.shifts s where s.id = shift_id));
+grant select on public.cash_movements to authenticated;
+revoke insert, update, delete on public.cash_movements from anon, authenticated;
 revoke insert, update, delete on public.shifts from anon, authenticated;
 grant usage, select on sequence public.shift_seq to authenticated;
 grant usage, select on sequence public.sample_shift_seq to authenticated;
@@ -112,6 +139,9 @@ declare
   v_methods jsonb;
   v_items jsonb;
   v_cash integer;
+  v_in integer;
+  v_out integer;
+  v_moves jsonb;
 begin
   if not public.is_staff() then
     raise exception 'Not allowed.' using errcode = '42501';
@@ -161,6 +191,16 @@ begin
   select coalesce(sum(total), 0) into v_cash
   from public.transactions where shift_id = v_shift.id and status = 'completed' and payment_method = 'cash';
 
+  select
+    coalesce(sum(amount) filter (where type = 'pay_in'), 0),
+    coalesce(sum(amount) filter (where type = 'pay_out'), 0),
+    coalesce(jsonb_agg(jsonb_build_object(
+      'id', id, 'type', type, 'amount', amount, 'comment', comment,
+      'created_at', created_at, 'created_by_name', created_by_name
+    ) order by created_at), '[]'::jsonb)
+  into v_in, v_out, v_moves
+  from public.cash_movements where shift_id = v_shift.id;
+
   return jsonb_build_object(
     'shift', to_jsonb(v_shift),
     'sales', v_sales || jsonb_build_object('items_sold', coalesce((select sum((x ->> 'quantity')::integer) from jsonb_array_elements(v_items) x), 0)),
@@ -169,10 +209,13 @@ begin
     'cash', jsonb_build_object(
       'opening', v_shift.opening_cash,
       'cash_sales', v_cash,
-      'expected', v_shift.opening_cash + v_cash,
+      'pay_in', v_in,
+      'pay_out', v_out,
+      'expected', v_shift.opening_cash + v_cash + v_in - v_out,
       'counted', v_shift.counted_cash,
-      'difference', case when v_shift.counted_cash is null then null else v_shift.counted_cash - (v_shift.opening_cash + v_cash) end
-    )
+      'difference', case when v_shift.counted_cash is null then null else v_shift.counted_cash - (v_shift.opening_cash + v_cash + v_in - v_out) end
+    ),
+    'movements', v_moves
   );
 end;
 $$;
@@ -209,6 +252,61 @@ begin
     where id = v_shift.id;
   end if;
   return public.shift_summary(v_shift.id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- add_cash_movement — pay in / pay out on the open shift
+-- ---------------------------------------------------------------------
+create or replace function public.add_cash_movement(
+  p_client_ref uuid,
+  p_type text,
+  p_amount integer,
+  p_comment text default null,
+  p_is_sample boolean default false
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_profile public.profiles;
+  v_existing uuid;
+  v_shift public.shifts;
+  v_expected integer;
+  v_id uuid;
+begin
+  select * into v_profile from public.profiles where id = auth.uid() and active;
+  if v_profile.id is null then
+    raise exception 'Not allowed: please sign in with an active account.' using errcode = '42501';
+  end if;
+  -- The same entry submitted twice (double tap, retry) is saved once
+  select id into v_existing from public.cash_movements where client_ref = p_client_ref;
+  if v_existing is not null then
+    return v_existing;
+  end if;
+  if p_type not in ('pay_in', 'pay_out') then
+    raise exception 'Choose pay in or pay out.' using errcode = 'P0001';
+  end if;
+  if p_amount is null or p_amount < 1 or p_amount > 10000000 then
+    raise exception 'Enter an amount between RM0.01 and RM100,000.' using errcode = 'P0001';
+  end if;
+  select * into v_shift from public.shifts
+  where status = 'open' and is_sample = coalesce(p_is_sample, false) for update;
+  if v_shift.id is null then
+    raise exception 'No shift is open. Open a shift first.' using errcode = 'P0001';
+  end if;
+  if p_type = 'pay_out' then
+    v_expected := (public.shift_summary(v_shift.id) -> 'cash' ->> 'expected')::integer;
+    if p_amount > v_expected then
+      raise exception 'Pay out is more than the cash that should be in the drawer (RM%).', to_char(v_expected / 100.0, 'FM999999990.00') using errcode = 'P0001';
+    end if;
+  end if;
+  insert into public.cash_movements (shift_id, client_ref, type, amount, comment, created_by, created_by_name)
+  values (v_shift.id, p_client_ref, p_type, p_amount, nullif(left(trim(coalesce(p_comment, '')), 120), ''), v_profile.id, v_profile.full_name)
+  returning id into v_id;
+  return v_id;
 end;
 $$;
 
@@ -387,6 +485,8 @@ revoke execute on function public.close_shift(uuid, integer, text) from public, 
 grant execute on function public.open_shift(integer, boolean) to authenticated;
 grant execute on function public.shift_summary(uuid) to authenticated;
 grant execute on function public.close_shift(uuid, integer, text) to authenticated;
+revoke execute on function public.add_cash_movement(uuid, text, integer, text, boolean) from public, anon;
+grant execute on function public.add_cash_movement(uuid, text, integer, text, boolean) to authenticated;
 
 -- Live updates: every device sees a shift open or close straight away
 do $$

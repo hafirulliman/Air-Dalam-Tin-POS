@@ -278,6 +278,17 @@ test('close shift: report is calculated from the saved sales; selling needs a ne
   })
   assert.ifError(cashSale.error)
 
+  // Cash management: pay in RM5, pay out RM3 (e.g. ice), saved once even if sent twice
+  const payIn = { p_client_ref: randomUUID(), p_type: 'pay_in', p_amount: 500, p_comment: 'Small change' }
+  assert.ifError((await cashier.rpc('add_cash_movement', payIn)).error)
+  assert.ifError((await cashier.rpc('add_cash_movement', payIn)).error)
+  const payOut = await cashier.rpc('add_cash_movement', { p_client_ref: randomUUID(), p_type: 'pay_out', p_amount: 300, p_comment: 'Ice' })
+  assert.ifError(payOut.error)
+  const tooMuch = await cashier.rpc('add_cash_movement', { p_client_ref: randomUUID(), p_type: 'pay_out', p_amount: 9_000_000 })
+  assert.match(tooMuch.error.message, /more than the cash/)
+  const direct = await cashier.from('cash_movements').insert({ shift_id: shift.id, client_ref: randomUUID(), type: 'pay_in', amount: 1 })
+  assert.ok(direct.error, 'no direct inserts')
+
   const { data: txs } = await admin.from('transactions').select('*, transaction_items(*)').eq('shift_id', shift.id)
   const done = txs.filter((t) => t.status === 'completed')
   const sum = (list, f) => list.reduce((s, t) => s + f(t), 0)
@@ -297,8 +308,12 @@ test('close shift: report is calculated from the saved sales; selling needs a ne
   assert.equal(sum(r.payments, (p) => p.total), r.sales.net)
   assert.equal(r.cash.opening, 10000)
   assert.equal(r.cash.cash_sales, cashTotal)
-  assert.equal(r.cash.expected, 10000 + cashTotal)
-  assert.equal(r.cash.difference, -50)
+  assert.equal(r.cash.pay_in, 500)
+  assert.equal(r.cash.pay_out, 300)
+  assert.equal(r.movements.length, 2)
+  assert.equal(r.movements[1].comment, 'Ice')
+  assert.equal(r.cash.expected, 10000 + cashTotal + 500 - 300)
+  assert.equal(r.cash.difference, -250)
   assert.ok(!txs.some((t) => t.is_sample), 'training sales are never in a real shift')
 
   // Closing twice returns the same report

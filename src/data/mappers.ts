@@ -1,5 +1,5 @@
 /** Converts database rows (snake_case) into app objects (camelCase) and back */
-import type { AppUser, BusinessSettings, Category, PaymentMethod, Product, Shift, ShiftReport, StockMovement, Transaction } from '@/types'
+import type { AppUser, BusinessSettings, CashMovement, Category, PaymentMethod, Product, Shift, ShiftReport, StockMovement, Transaction } from '@/types'
 import type { Database } from '@/types/database'
 
 type Tables = Database['public']['Tables']
@@ -149,7 +149,16 @@ interface ShiftReportJson {
   }
   payments: { method: string; label: string; orders: number; total: number }[]
   items: { name: string; quantity: number; total: number }[]
-  cash: { opening: number; cash_sales: number; expected: number; counted: number | null; difference: number | null }
+  cash: {
+    opening: number
+    cash_sales: number
+    pay_in: number
+    pay_out: number
+    expected: number
+    counted: number | null
+    difference: number | null
+  }
+  movements: { id: string; type: string; amount: number; comment: string | null; created_at: string; created_by_name: string }[]
 }
 
 export function toShiftReport(raw: unknown): ShiftReport {
@@ -171,9 +180,19 @@ export function toShiftReport(raw: unknown): ShiftReport {
     cash: {
       opening: j.cash.opening,
       cashSales: j.cash.cash_sales,
+      payIn: j.cash.pay_in,
+      payOut: j.cash.pay_out,
       expected: j.cash.expected,
       counted: j.cash.counted ?? undefined,
       difference: j.cash.difference ?? undefined,
     },
+    movements: j.movements.map((m) => ({
+      id: m.id,
+      type: m.type as CashMovement['type'],
+      amount: m.amount,
+      comment: m.comment ?? undefined,
+      createdAt: m.created_at,
+      byName: m.created_by_name,
+    })),
   }
 }

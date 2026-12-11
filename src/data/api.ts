@@ -243,3 +243,22 @@ export async function rpcCloseShift(shiftId: string, countedCash: number | undef
     check(await supabase.rpc('close_shift', { p_shift_id: shiftId, p_counted_cash: countedCash, p_note: note || undefined })),
   )
 }
+
+/** Pay in / pay out on the open shift. clientRef makes a retried tap count once. */
+export async function rpcAddCashMovement(req: {
+  clientRef: string
+  type: 'pay_in' | 'pay_out'
+  amount: number
+  comment: string
+  sample: boolean
+}): Promise<string> {
+  return check(
+    await supabase.rpc('add_cash_movement', {
+      p_client_ref: req.clientRef,
+      p_type: req.type,
+      p_amount: req.amount,
+      p_comment: req.comment || undefined,
+      p_is_sample: req.sample,
+    }),
+  )
+}

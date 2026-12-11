@@ -64,6 +64,8 @@ export function buildShiftReport(
   heading('CASH DRAWER')
   row('Opening cash', money(cash.opening))
   row('Cash sales', money(cash.cashSales))
+  if (cash.payIn > 0) row('Pay in', `+${money(cash.payIn)}`)
+  if (cash.payOut > 0) row('Pay out', `-${money(cash.payOut)}`)
   row('Expected cash', `RM${money(cash.expected)}`, { bold: true })
   if (cash.counted !== undefined) {
     row('Counted cash', money(cash.counted))
@@ -76,6 +78,16 @@ export function buildShiftReport(
     wrap(`Note: ${shift.note}`, w).forEach((t) => lines.push({ text: t }))
   }
   divider()
+
+  if (report.movements.length) {
+    heading('PAY IN / PAY OUT')
+    for (const m of report.movements) {
+      const time = new Date(m.createdAt).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
+      row(`${time} ${m.type === 'pay_in' ? 'In ' : 'Out'}`, `${m.type === 'pay_in' ? '+' : '-'}${money(m.amount)}`)
+      if (m.comment) wrap(m.comment, w - 2).forEach((t) => lines.push({ text: `  ${t}` }))
+    }
+    divider()
+  }
 
   if (report.items.length) {
     heading('DRINKS SOLD')
