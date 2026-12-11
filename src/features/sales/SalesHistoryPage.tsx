@@ -123,7 +123,7 @@ export function SalesHistoryPage() {
       </div>
 
       {!isOwner && <Notice>As a cashier you can view today’s sales only. The owner can see the full history.</Notice>}
-      <DataSourceNotice empty={!loading && !error && transactions.length === 0 && !search} canManage={isOwner} />
+      <DataSourceNotice canManage={isOwner} />
       {error && <LoadError message={error} onRetry={reload} />}
 
       {queued.length > 0 && (

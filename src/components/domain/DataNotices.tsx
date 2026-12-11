@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { useTrainingMode } from '@/store/mode'
 
 /** Says clearly whether this screen shows real or sample sales */
-export function DataSourceNotice({ empty, canManage }: { empty: boolean; canManage: boolean }) {
+export function DataSourceNotice({ canManage }: { canManage: boolean }) {
   const training = useTrainingMode()
   if (training) {
     return (
@@ -18,20 +18,6 @@ export function DataSourceNotice({ empty, canManage }: { empty: boolean; canMana
             </>
           ) : null}
           .
-        </div>
-      </div>
-    )
-  }
-  if (empty && canManage) {
-    return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand/8 px-3.5 py-3 text-xs leading-relaxed text-brand-ink">
-        <FlaskConical className="mt-px size-4 shrink-0" aria-hidden />
-        <div>
-          No real sales in this period. Want to try things out first? Turn on{' '}
-          <Link to="/settings/sample-data" className="font-semibold underline">
-            Training mode
-          </Link>{' '}
-          to make test sales and load sample data without touching real records.
         </div>
       </div>
     )

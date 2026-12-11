@@ -55,7 +55,7 @@ export function ReportsPage() {
         }
       />
       <DateRangeFilter {...filter} />
-      <DataSourceNotice empty={!loading && !error && summary.orders === 0} canManage />
+      <DataSourceNotice canManage />
       {error && <LoadError message={error} onRetry={reload} />}
       {loading && transactions.length === 0 && <LoadingLine label="Loading sales…" />}
 
