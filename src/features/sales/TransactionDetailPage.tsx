@@ -78,7 +78,8 @@ export function TransactionDetailPage() {
   const units = tx.items.reduce((s, i) => s + i.quantity, 0)
   const refunds = tx.refunds ?? []
   const refunded = tx.refundedTotal ?? 0
-  const canRefund = isOwner && tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
+  // Owner: any sale. Cashier: today's sales (the only ones a cashier can open)
+  const canRefund = tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
   const canVoid = isOwner && tx.status === 'completed' && refunds.length === 0
 
   const reprint = async () => {
@@ -263,10 +264,12 @@ export function TransactionDetailPage() {
               Void this sale
             </Button>
           )}
-          {isOwner && (canRefund || canVoid) && (
+          {canVoid ? (
             <p className="mt-2 text-center text-[11px] text-subtle">
               <b>Refund</b> gives money back for some or all drinks. <b>Void</b> cancels a sale entered by mistake (no refunds yet).
             </p>
+          ) : (
+            canRefund && <p className="mt-2 text-center text-[11px] text-subtle">Refund gives money back for some or all drinks.</p>
           )}
         </Card>
         <RefundDialog key={refundKey} tx={tx} open={refundOpen} onClose={() => setRefundOpen(false)} onDone={reload} />

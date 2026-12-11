@@ -360,18 +360,13 @@ test('refunds: owner picks drinks, amount comes from the sale, never refunded tw
   const shiftId = tx.shift_id
   const expectedBefore = (await owner.rpc('shift_summary', { p_shift_id: shiftId })).data.cash.expected
 
-  // Cashiers cannot refund
-  const byCashier = await cashier.rpc('refund_sale', {
-    p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: a.id, quantity: 1 }], p_method: 'cash',
-  })
-  assert.ok(byCashier.error)
-
-  // Refund one of the two drinks by QR (amount includes the 10% discount)
+  // A cashier can refund today's sale: one of the two drinks by QR (amount includes the 10% discount)
   const first = { p_client_ref: randomUUID(), p_transaction_id: tx.id, p_items: [{ item_id: a.id, quantity: 1 }], p_method: 'qr', p_reason: 'Spilled' }
-  const r1 = await owner.rpc('refund_sale', first)
+  const r1 = await cashier.rpc('refund_sale', first)
   assert.ifError(r1.error)
-  assert.equal((await owner.rpc('refund_sale', first)).data, r1.data, 'same client_ref → same refund')
+  assert.equal((await cashier.rpc('refund_sale', first)).data, r1.data, 'same client_ref → same refund')
   const { data: rf1 } = await admin.from('refunds').select('*').eq('id', r1.data).single()
+  assert.equal(rf1.created_by_name, 'Test Cashier')
   assert.equal(rf1.amount, Math.round((a.unit_price * tx.total) / tx.subtotal))
   assert.match(rf1.refund_no, /^RF-\d{6}$/)
   assert.equal(rf1.shift_id, shiftId)
@@ -417,4 +412,19 @@ test('refund lines add up exactly to the refund amount', async () => {
   const { data } = await admin.from('refunds').select('amount, refund_items(amount)')
   assert.ok(data.length >= 2)
   for (const r of data) assert.equal(r.refund_items.reduce((s, i) => s + i.amount, 0), r.amount)
+})
+
+test('cashier cannot refund an older sale; the owner can', async () => {
+  const sale = await cashier.rpc('complete_sale', {
+    p_client_ref: randomUUID(), p_items: [{ product_id: product.id, quantity: 1 }], p_payment_method: 'qr',
+  })
+  assert.ifError(sale.error)
+  // Pretend the sale was made 3 days ago
+  await admin.from('transactions').update({ created_at: new Date(Date.now() - 3 * 86400000).toISOString() }).eq('id', sale.data)
+  const { data: item } = await admin.from('transaction_items').select('id').eq('transaction_id', sale.data).single()
+  const args = () => ({ p_client_ref: randomUUID(), p_transaction_id: sale.data, p_items: [{ item_id: item.id, quantity: 1 }], p_method: 'qr' })
+  const byCashier = await cashier.rpc('refund_sale', args())
+  assert.match(byCashier.error.message, /only today/)
+  const byOwner = await owner.rpc('refund_sale', args())
+  assert.ifError(byOwner.error)
 })

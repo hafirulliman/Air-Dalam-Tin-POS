@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Minus, Plus, Printer } from 'lucide-react'
+import { CheckCircle2, Eye, Minus, Plus, Printer } from 'lucide-react'
 import type { Refund, RefundMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Button } from '@/components/ui/Button'
@@ -70,6 +70,8 @@ export function RefundDialog({ tx, open, onClose, onDone }: { tx: Transaction; o
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState<Refund | null>(null)
+  // The slip is printed only when asked (never automatically)
+  const [showSlip, setShowSlip] = useState(false)
   // One id per refund: a double tap or a retry is saved once
   const [clientRef] = useState(() => newId())
 
@@ -111,7 +113,6 @@ export function RefundDialog({ tx, open, onClose, onDone }: { tx: Transaction; o
       onDone()
       if (refund) {
         setDone(refund)
-        if (printer.autoPrint) void print(refund)
       } else {
         toast({ tone: 'success', title: 'Refund saved' })
         onClose()
@@ -134,19 +135,35 @@ export function RefundDialog({ tx, open, onClose, onDone }: { tx: Transaction; o
               Give back <b className="tabular">{formatRM(done.amount)}</b> {done.method === 'cash' ? 'in cash from the drawer' : 'by QR transfer'}.
             </div>
           </div>
-          <div className="rounded-2xl bg-panel p-3">
-            <ReceiptPaper
-              lines={buildRefundReceipt(done, business, { paperWidth: printer.paperWidth, showLogo: printer.showLogo })}
-              paperWidth={printer.paperWidth}
-              label={`Refund ${done.refundNo}`}
-            />
-          </div>
+          {showSlip && (
+            <div className="rounded-2xl bg-panel p-3">
+              <ReceiptPaper
+                lines={buildRefundReceipt(done, business, { paperWidth: printer.paperWidth, showLogo: printer.showLogo })}
+                paperWidth={printer.paperWidth}
+                label={`Refund ${done.refundNo}`}
+              />
+            </div>
+          )}
+          <p className="text-center text-xs text-muted">Need a refund slip? Tap Print. Otherwise just tap Done.</p>
           <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" icon={<Printer className="size-4" />} loading={printing} onClick={() => void print(done)}>
+            <Button variant="secondary" icon={<Eye className="size-4" />} onClick={() => setShowSlip((v) => !v)}>
+              {showSlip ? 'Hide slip' : 'View slip'}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Printer className="size-4" />}
+              loading={printing}
+              onClick={() => {
+                void print(done)
+                if (printer.mode === 'preview') setShowSlip(true)
+              }}
+            >
               {printer.mode === 'preview' ? 'Test print' : 'Print slip'}
             </Button>
-            <Button onClick={onClose}>Done</Button>
           </div>
+          <Button block size="lg" onClick={onClose}>
+            Done
+          </Button>
         </div>
       </Modal>
     )
