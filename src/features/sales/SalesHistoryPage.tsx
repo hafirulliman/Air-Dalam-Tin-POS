@@ -170,7 +170,32 @@ export function SalesHistoryPage() {
         <LoadingLine />
       ) : filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={<ReceiptText />} title="No transactions found" description="Try a different date range, payment method or receipt number." />
+          {isOwner && !search && filter.preset === 'today' ? (
+            <EmptyState
+              icon={<ReceiptText />}
+              title="No sales today yet"
+              description={
+                training
+                  ? 'Sample sales are made between 10am and 10pm, so today may be empty early in the day. Look at earlier days:'
+                  : 'Look at earlier days:'
+              }
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => filter.setPreset('yesterday')}>
+                    Yesterday
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => filter.setPreset('week')}>
+                    This week
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => filter.setPreset('month')}>
+                    This month
+                  </Button>
+                </div>
+              }
+            />
+          ) : (
+            <EmptyState icon={<ReceiptText />} title="No transactions found" description="Try a different date range, payment method or receipt number." />
+          )}
         </Card>
       ) : (
         <div className="space-y-4">

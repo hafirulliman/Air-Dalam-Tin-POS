@@ -41,7 +41,13 @@ export function SampleDataPage() {
     setBusy('gen')
     try {
       const n = await generateSampleSales(Number(days))
-      toast({ tone: 'success', title: `${formatNumber(n)} sample sales created`, description: training ? 'Open the dashboard to see them.' : 'Turn on training mode to see them.' })
+      toast({
+        tone: 'success',
+        title: `${formatNumber(n)} sample sales created`,
+        description: training
+          ? 'They are between 10am and 10pm each day. In Sales, pick Yesterday or This week to see them.'
+          : 'Turn on training mode to see them.',
+      })
       refresh()
       requestResync()
     } catch (e) {
