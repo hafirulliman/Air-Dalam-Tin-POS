@@ -11,8 +11,6 @@ import { errorMessage } from '@/lib/supabase'
 import { useBrowserOnline } from '@/store/connection'
 import { loadShift, openShift, type ShiftState } from '@/store/shift'
 
-const QUICK = [0, 5000, 10000, 20000]
-
 /**
  * Shown on the POS screen when no shift is open: the cashier enters the
  * cash already in the drawer and opens the shift before selling.
@@ -90,28 +88,10 @@ export function OpenShiftPanel({
           </div>
         ) : (
           <div className="mt-5 space-y-4">
-            <div>
-              <div className="mb-2 text-xs font-semibold tracking-wide text-muted">Opening cash (float)</div>
-              <div className="grid grid-cols-4 gap-2">
-                {QUICK.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setRaw((v / 100).toFixed(2))}
-                    className={cn(
-                      'h-11 rounded-xl border text-sm font-semibold tabular transition-colors',
-                      amount === v ? 'border-brand bg-brand/12 text-text' : 'border-line bg-raised text-text hover:bg-hover',
-                    )}
-                  >
-                    {formatRM(v).replace('.00', '')}
-                  </button>
-                ))}
-              </div>
-            </div>
             <Input
               inputMode="decimal"
               prefix="RM"
-              placeholder="Other amount, e.g. 150"
+              placeholder="Cash in drawer, e.g. 100"
               aria-label="Opening cash"
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
