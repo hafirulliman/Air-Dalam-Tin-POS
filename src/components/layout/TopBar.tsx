@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, FlaskConical, LayoutDashboard, LogOut, Maximize, Minimize, PanelLeft, ShoppingCart } from 'lucide-react'
+import { ChevronLeft, FlaskConical, LayoutDashboard, Maximize, Minimize, PanelLeft, ShoppingCart } from 'lucide-react'
 import { LogoMark } from '@/components/brand/Logo'
 import { IconButton } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
 import { useTrainingMode } from '@/store/mode'
-import { useCurrentUser, useSession } from '@/store/session'
+import { useCurrentUser } from '@/store/session'
 import { ConnectionStatus } from './ConnectionStatus'
 import { titleForPath } from './navigation'
 
@@ -43,7 +43,6 @@ function backTarget(pathname: string): string | null {
 
 export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const user = useCurrentUser()
-  const { signOut } = useSession()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const now = useClock()
@@ -95,14 +94,12 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
               {fs.active ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
             </IconButton>
           )}
-          <div className="ml-1 hidden items-center gap-2 rounded-xl border border-line bg-card py-1 pr-1 pl-3 md:flex">
+          {/* Log out is in Settings, so it is not tapped by mistake during a sale */}
+          <div className="ml-1 hidden items-center rounded-xl border border-line bg-card px-3 py-1.5 md:flex">
             <div className="text-right leading-tight">
               <div className="text-xs font-semibold text-text">{user.name}</div>
               <div className="text-[10px] text-subtle capitalize">{user.role}</div>
             </div>
-            <IconButton label="Sign out" size="sm" onClick={() => void signOut()}>
-              <LogOut className="size-4" />
-            </IconButton>
           </div>
         </div>
       </div>

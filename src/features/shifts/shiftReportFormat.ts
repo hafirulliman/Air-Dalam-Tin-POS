@@ -104,18 +104,6 @@ export function buildShiftReport(
     divider()
   }
 
-  if (report.items.length) {
-    heading('DRINKS SOLD')
-    for (const item of report.items) {
-      const right = `${String(item.quantity).padStart(3)} x ${money(item.total).padStart(8)}`
-      const nameWidth = Math.max(8, w - right.length - 1)
-      const parts = wrap(item.name, nameWidth)
-      parts.slice(0, -1).forEach((t) => lines.push({ text: t }))
-      row(parts[parts.length - 1], right)
-    }
-    divider()
-  }
-
   if (sales.lateUploads > 0) {
     center(`Includes ${sales.lateUploads} offline sale(s) uploaded after closing`)
     divider()

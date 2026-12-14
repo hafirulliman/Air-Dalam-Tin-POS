@@ -76,7 +76,7 @@ export function ReceiptPaper({
               // Printer: double height, normal width
               return (
                 <div key={i} className={cn('h-[2.7em]', l.bold && 'font-bold')} style={{ textAlign: l.align ?? 'left' }}>
-                  <span className="inline-block origin-top scale-y-200">{l.text || ' '}</span>
+                  <span className="inline-block origin-top scale-y-200 tracking-[0.17em]">{l.text || ' '}</span>
                 </div>
               )
             }

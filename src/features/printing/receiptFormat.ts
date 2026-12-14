@@ -9,6 +9,9 @@
 import type { BusinessSettings, PaperWidth, Refund, Transaction } from '@/types'
 import { PAYMENT_LABELS } from '@/lib/format'
 
+/** Extra dots between double-height letters on the printer (a letter is 12 dots wide) */
+export const TALL_LETTER_GAP = 2
+
 export interface ReceiptLine {
   text: string
   align?: 'left' | 'center' | 'right'
@@ -176,7 +179,8 @@ export function buildOrderSlip(
   lines.push(dots())
 
   for (const item of tx.items) {
-    wrap(`${item.quantity} x ${item.name}`, w).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, tall: true }))
+    // Order lines print with a small gap between letters, so fewer fit on a line
+    wrap(`${item.quantity} x ${item.name}`, Math.floor((w * 12) / (12 + TALL_LETTER_GAP))).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, tall: true }))
     const refunded = item.refundedQty ?? 0
     if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
   }
