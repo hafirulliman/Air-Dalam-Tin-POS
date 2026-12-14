@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, CloudOff, FlaskConical, Printer } from 'lucide-react'
 import type { PaymentMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
@@ -35,7 +34,6 @@ function cashSuggestions(total: number): number[] {
 export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClose: () => void; totals: CartTotals }) {
   const user = useCurrentUser()
   const cart = useCart()
-  const navigate = useNavigate()
   const { toast } = useToast()
   const business = useAppData((s) => s.business)
   const { settings: printer, busy: printing } = usePrinter()
@@ -172,14 +170,9 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
             {printer.mode === 'preview' ? 'Receipt (test print)' : 'Print receipt'}
           </Button>
           {printer.mode === 'preview' && <p className="mt-2 text-[11px] text-subtle">Printer is in test mode: receipts are shown on screen, nothing is printed.</p>}
-          <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
-            <Button variant="ghost" disabled={!armed || queued} onClick={() => navigate(`/sales/${done.id}`)}>
-              Details
-            </Button>
-            <Button size="lg" data-autofocus disabled={!armed} onClick={onClose}>
-              New order
-            </Button>
-          </div>
+          <Button size="lg" block className="mt-4" data-autofocus disabled={!armed} onClick={onClose}>
+            New order
+          </Button>
         </div>
       </Modal>
     )
