@@ -179,8 +179,13 @@ export function buildOrderSlip(
   lines.push(dots())
 
   for (const item of tx.items) {
-    // Order lines print with a small gap between letters, so fewer fit on a line
-    wrap(`${item.quantity} x ${item.name}`, Math.floor((w * 12) / (12 + TALL_LETTER_GAP))).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, tall: true }))
+    // Drinks in double width and height: big, with normal letter shapes
+    // (double height alone made the letters look stretched). Half as many
+    // letters fit, so a long name continues on the next line, lined up.
+    const prefix = `${item.quantity}x `
+    wrap(item.name, Math.floor(w / 2) - prefix.length).forEach((t, i) =>
+      lines.push({ text: (i ? ' '.repeat(prefix.length) : prefix) + t, bold: true, large: true }),
+    )
     const refunded = item.refundedQty ?? 0
     if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
   }
