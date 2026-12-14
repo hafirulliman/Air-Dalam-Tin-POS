@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 import { useAppData } from '@/store/dataStore'
 
 /** How the drink inside the can looks */
-export type DrinkStyle = 'milky' | 'yogurt' | 'sparkle' | 'cloud' | 'plain'
+export type DrinkStyle = 'milky' | 'yogurt' | 'sparkle' | 'tea' | 'cloud' | 'plain'
 
 /**
  * Colour of each flavour, found in the drink's name. When a name has two
@@ -51,6 +51,7 @@ export function drinkStyle(categoryName: string | undefined, name: string): Drin
   if (/milk/i.test(s)) return 'milky'
   if (/yog/i.test(s)) return 'yogurt'
   if (/sparkl|soda|fizz/i.test(s)) return 'sparkle'
+  if (/\btea\b|\bteh\b/i.test(s)) return 'tea'
   if (/cloud|float|foam/i.test(s)) return 'cloud'
   return 'plain'
 }
@@ -68,6 +69,10 @@ function lighten(hex: string, amount: number): string {
 
 const BODY = 'M27 16h46v95a7 7 0 0 1-7 7H34a7 7 0 0 1-7-7Z'
 const MILK = '#f8f1e6'
+/** Teh O: every Tea drink is tea-coloured, with its flavour syrup at the bottom */
+const TEH_O = '#b8621f'
+/** Blue soda layer on top of every Sparkle drink */
+const SPARKLE_TOP = '#3f9cf0'
 
 /**
  * The Air Dalam Tin 500ml clear can with the mascot in the middle.
@@ -130,7 +135,7 @@ export function DrinkCup({
   } else {
     liquid = (
       <>
-        <rect x="20" y="14" width="60" height="108" fill={main} />
+        <rect x="20" y="14" width="60" height="108" fill={style === 'tea' ? TEH_O : main} />
         <rect x="33" y="24" width="10" height="9" rx="2" fill="#fff" opacity=".22" transform="rotate(-12 38 28)" />
         <rect x="55" y="28" width="9" height="9" rx="2" fill="#fff" opacity=".18" transform="rotate(14 59 32)" />
         {style === 'sparkle' && (
@@ -142,6 +147,9 @@ export function DrinkCup({
             <circle cx="68" cy="50" r="1.3" />
             <circle cx="31" cy="54" r="1.4" />
           </g>
+        )}
+        {style === 'sparkle' && (
+          <path d="M20 14h60v20c-6 4-10-2-16 2s-10-3-16 1-10-3-16 1-8-2-12 0Z" fill={SPARKLE_TOP} />
         )}
         {style === 'cloud' && <path d="M20 14h60v12c-6 4-10-2-16 2s-10-3-16 1-10-3-16 1-8-2-12 0Z" fill={topping ?? MILK} />}
       </>
@@ -171,8 +179,15 @@ export function DrinkCup({
       <g clipPath={`url(#${clip})`}>
         {liquid}
         {/* syrup settled at the bottom */}
-        <rect x="20" y="105" width="60" height="16" fill={main} />
-        <rect x="20" y="105" width="60" height="16" fill="#000" opacity=".2" />
+        {style === 'tea' ? (
+          // Tea: a deeper layer of the flavour so lemon, mango, peach… still show
+          <path d="M20 96c6-3 10 2 16 0s10-3 16 0 10 2 16-1 8 1 12 0v26H20Z" fill={main} />
+        ) : (
+          <>
+            <rect x="20" y="105" width="60" height="16" fill={main} />
+            <rect x="20" y="105" width="60" height="16" fill="#000" opacity=".2" />
+          </>
+        )}
         <rect x="20" y="10" width="60" height="110" fill={`url(#${glass})`} />
       </g>
       <path d={BODY} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.2" />
