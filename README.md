@@ -26,7 +26,7 @@ A point-of-sale web app for **Air Dalam Tin**. A tablet (or your phone) runs the
 | Offline sales queue (sale saved on device, uploaded when back online) | ✅ Working, tested (simulated offline in a browser) |
 | Install as app (PWA) | ✅ Built. Check it on your own phone after deploying |
 | Receipt preview and **printer test mode** (no printer needed) | ✅ Working, tested |
-| **Bluetooth receipt printing** | ⚠️ Built, **NOT tested with a real printer.** See [Printing](#printing) |
+| **Bluetooth receipt printing** | ⚠️ Built; first try on an MPT-II failed, fixed (20-byte writes) but **not yet confirmed on the real printer.** See [Printing](#printing) |
 
 "Tested" means checked by automated tests against a real Supabase database (database rules, live updates) and a real browser on a phone-sized and tablet-sized screen. It has not yet been tried on your own Android tablet or phone.
 
@@ -137,7 +137,7 @@ Printing is split into separate parts so the printer can be changed later withou
 3. `transports.ts` sends the bytes: **Test mode** (on screen) or **Bluetooth**.
 
 - **Test mode (default)** needs no printer. *Print* shows the receipt on screen, and **More → Printer settings** lists each print job with its byte count and raw data.
-- **Bluetooth** uses Web Bluetooth. It works only in **Chrome on Android** (and desktop Chrome), **not on iPhone/iPad**. It is written for BLE thermal printers that accept ESC/POS. **It has not been tested with a real printer yet.** Many cheap printers only support “classic” Bluetooth, which browsers cannot use. When you have the printer: Printer settings → Bluetooth printer → Connect printer → Test print.
+- **Bluetooth** uses Web Bluetooth. It works only in **Chrome on Android** (and desktop Chrome), **not on iPhone/iPad**. It is written for BLE thermal printers that accept ESC/POS. **It has not been tested with a real printer yet.** Many cheap printers only support “classic” Bluetooth, which browsers cannot use. When you have the printer: Printer settings → Bluetooth printer → Connect printer → Test print. The tablet remembers the printer: it reconnects by itself when the app opens or the printer is turned back on. If that Chrome cannot hand the printer back after the app was closed, one tap on **Reconnect printer** is needed.
 - Printer settings are saved per device, so the tablet can print while your phone stays in test mode.
 
 ---

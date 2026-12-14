@@ -35,6 +35,8 @@ interface RequestDeviceOptions {
 
 interface Bluetooth {
   getAvailability?(): Promise<boolean>
+  /** Devices this site was allowed before (not in every Chrome version) */
+  getDevices?(): Promise<BluetoothDevice[]>
   requestDevice(options: RequestDeviceOptions): Promise<BluetoothDevice>
 }
 

@@ -9,6 +9,9 @@ import { PRINT_DOTS, encodeReceipt, imageToRaster } from './escpos'
 import { buildReceipt, type ReceiptLine } from './receiptFormat'
 import { BluetoothTransport, PreviewTransport, type PrinterTransport } from './transports'
 
+/** Bluetooth link to the saved printer */
+export type PrinterLink = 'none' | 'connecting' | 'connected' | 'lost' | 'needs-tap'
+
 const SETTINGS_KEY = 'adt.printer.v1'
 
 export const DEFAULT_PRINTER: PrinterSettings = {
@@ -40,6 +43,7 @@ interface PrinterState {
   /** Last few jobs, shown in Printer Settings (test mode receipt viewer) */
   jobs: PrintJob[]
   busy: boolean
+  link: PrinterLink
 }
 
 function loadSettings(): PrinterSettings {
@@ -50,7 +54,7 @@ function loadSettings(): PrinterSettings {
   }
 }
 
-let state: PrinterState = { settings: loadSettings(), transport: null, jobs: [], busy: false }
+let state: PrinterState = { settings: loadSettings(), transport: null, jobs: [], busy: false, link: 'none' }
 const listeners = new Set<() => void>()
 function set(patch: Partial<PrinterState>) {
   state = { ...state, ...patch }
@@ -75,20 +79,92 @@ export function updatePrinterSettings(patch: Partial<PrinterSettings>) {
   const settings = { ...state.settings, ...patch }
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
   set({ settings })
+  if (patch.mode === 'bluetooth') void connectSaved()
+  if (patch.mode === 'preview') clearTimeout(retryTimer)
 }
 
-/** Opens the Bluetooth picker. Call from a button tap. */
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function adopt(t: BluetoothTransport) {
+  if (state.transport && state.transport !== t) {
+    ;(state.transport as BluetoothTransport).onDisconnect = null
+    state.transport.disconnect()
+  }
+  t.onDisconnect = () => {
+    if (state.transport !== t) return
+    set({ link: 'lost' })
+    scheduleReconnect(5_000)
+  }
+  set({ transport: t })
+}
+
+function scheduleReconnect(ms: number) {
+  clearTimeout(retryTimer)
+  retryTimer = setTimeout(() => void connectSaved(), ms)
+}
+
+/**
+ * Connects to the printer saved on this device, without the picker when
+ * Chrome allows it. Called when the app opens, when it comes back to the
+ * front, and again every few seconds after the printer drops.
+ */
+async function connectSaved(): Promise<boolean> {
+  const { settings } = state
+  if (settings.mode !== 'bluetooth' || !settings.btDeviceId) return false
+  clearTimeout(retryTimer)
+  let t = state.transport as BluetoothTransport | null
+  if (t?.isConnected()) {
+    if (state.link !== 'connected') set({ link: 'connected' })
+    return true
+  }
+  if (!t) {
+    try {
+      t = await BluetoothTransport.restore(settings.btDeviceId)
+    } catch {
+      t = null
+    }
+    if (!t) {
+      // This Chrome cannot hand the printer back: one tap on "Reconnect" is needed
+      set({ link: 'needs-tap' })
+      return false
+    }
+    adopt(t)
+  }
+  set({ link: 'connecting' })
+  try {
+    await t.connect()
+    set({ link: 'connected' })
+    return true
+  } catch {
+    set({ link: 'lost' })
+    if (document.visibilityState === 'visible') scheduleReconnect(10_000)
+    return false
+  }
+}
+
+/** Start-up: reconnect the saved printer, and again whenever the app is reopened */
+export function startPrinterAutoConnect() {
+  void connectSaved()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.link !== 'connected') void connectSaved()
+  })
+}
+
+/** Opens the Bluetooth picker. Call from a button tap. The choice is remembered. */
 export async function pairBluetoothPrinter(): Promise<string> {
   const t = await BluetoothTransport.pair()
-  state.transport?.disconnect()
-  set({ transport: t })
-  updatePrinterSettings({ mode: 'bluetooth' })
+  adopt(t)
+  updatePrinterSettings({ mode: 'bluetooth', btDeviceId: t.id, btName: t.name })
+  set({ link: 'connected' })
   return t.name
 }
 
+/** Forgets the printer on this device */
 export function disconnectPrinter() {
+  clearTimeout(retryTimer)
   state.transport?.disconnect()
-  set({ transport: null })
+  updatePrinterSettings({ btDeviceId: undefined, btName: undefined })
+  set({ transport: null, link: 'none' })
 }
 
 let logoCache: { width: number; raster: Awaited<ReturnType<typeof imageToRaster>> } | null = null
@@ -118,7 +194,14 @@ export async function printLines(lines: ReceiptLine[], title: string, opts: { re
 
   let transport: PrinterTransport
   if (settings.mode === 'bluetooth') {
-    if (!state.transport) throw new Error('No printer connected. Open Printer Settings and tap “Connect printer”.')
+    if (!state.transport?.isConnected()) await connectSaved()
+    if (!state.transport) {
+      throw new Error(
+        settings.btDeviceId
+          ? 'The printer is not connected. Open Printer Settings and tap “Reconnect printer”.'
+          : 'No printer connected. Open Printer Settings and tap “Connect printer”.',
+      )
+    }
     transport = state.transport
   } else {
     transport = new PreviewTransport()

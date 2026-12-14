@@ -147,6 +147,9 @@ export interface PrinterSettings {
   copies: number
   /** Cut paper after each receipt (printers without a cutter ignore it) */
   cut: boolean
+  /** The Bluetooth printer chosen on this device, reconnected automatically */
+  btDeviceId?: string
+  btName?: string
 }
 
 export interface Shift {

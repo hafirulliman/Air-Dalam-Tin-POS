@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bluetooth, BluetoothOff, CheckCircle2, FileText, Printer, Unplug } from 'lucide-react'
+import { Bluetooth, BluetoothOff, CheckCircle2, FileText, Loader2, Printer, RefreshCw, Unplug } from 'lucide-react'
 import type { PaperWidth, Transaction } from '@/types'
 import { Page } from '@/components/layout/AppShell'
 import { Badge } from '@/components/ui/Badge'
@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/Toast'
 import { ReceiptPaper, ReceiptPreview } from '@/features/printing/ReceiptPreview'
 import { toHex } from '@/features/printing/escpos'
 import { disconnectPrinter, pairBluetoothPrinter, printReceipt, updatePrinterSettings, usePrinter, type PrintJob } from '@/features/printing/printer'
-import { bluetoothSupported } from '@/features/printing/transports'
+import { bluetoothSupported, canRestoreBluetooth } from '@/features/printing/transports'
 import { cn } from '@/lib/cn'
 import { formatTime } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
@@ -42,14 +42,15 @@ function testReceipt(cashier: string): Transaction {
 
 /** Printer settings are stored on THIS device, so the tablet and phone can differ */
 export function PrinterSettingsPage() {
-  const { settings, transport, jobs, busy } = usePrinter()
+  const { settings, transport, jobs, busy, link } = usePrinter()
   const business = useAppData((s) => s.business)
   const user = useCurrentUser()
   const { toast } = useToast()
   const [pairing, setPairing] = useState(false)
   const [openJob, setOpenJob] = useState<PrintJob | null>(null)
   const bt = bluetoothSupported()
-  const connected = !!transport?.isConnected()
+  const connected = link === 'connected' && !!transport?.isConnected()
+  const saved = !!settings.btDeviceId
   const sample = testReceipt(user.name)
 
   const pair = async () => {
@@ -127,27 +128,60 @@ export function PrinterSettingsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-[15px] font-semibold text-text">Bluetooth printer</h2>
-                    {connected ? <Badge tone="success">Connected: {transport?.name}</Badge> : <Badge>Not connected</Badge>}
+                    {connected ? (
+                      <Badge tone="success">Connected: {transport?.name}</Badge>
+                    ) : link === 'connecting' ? (
+                      <Badge tone="brand">
+                        <Loader2 className="size-3 animate-spin" /> Connecting to {settings.btName}…
+                      </Badge>
+                    ) : saved ? (
+                      <Badge tone="warning">Not connected: {settings.btName}</Badge>
+                    ) : (
+                      <Badge>No printer chosen</Badge>
+                    )}
                   </div>
                   <p className="mt-1 text-sm text-muted">
-                    {bt
-                      ? 'Turn the printer on, then tap “Connect printer” and pick it from the list. You need to reconnect after the app is closed.'
-                      : 'This browser cannot use Bluetooth printers (for example Safari on iPhone/iPad, or Firefox). Use Chrome on the Android tablet. You can still use test mode here.'}
+                    {!bt
+                      ? 'This browser cannot use Bluetooth printers (for example Safari on iPhone/iPad, or Firefox). Use Chrome on the Android tablet. You can still use test mode here.'
+                      : !saved
+                        ? 'Turn the printer on, then tap “Connect printer” and pick it from the list. You only need to do this once on this device.'
+                        : connected
+                          ? 'This tablet remembers the printer and reconnects to it by itself when the app opens or the printer is turned back on.'
+                          : link === 'needs-tap'
+                            ? 'This version of Chrome cannot reconnect by itself after the app was closed. Turn the printer on and tap “Reconnect printer”.'
+                            : 'Turn the printer on and keep it near the tablet. The app keeps trying to reconnect, or tap “Reconnect printer”.'}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Button icon={<Bluetooth className="size-4" />} disabled={!bt} loading={pairing} onClick={() => void pair()}>
-                      {connected ? 'Connect another' : 'Connect printer'}
-                    </Button>
+                    {!connected && (
+                      <Button
+                        icon={saved ? <RefreshCw className="size-4" /> : <Bluetooth className="size-4" />}
+                        disabled={!bt}
+                        loading={pairing}
+                        onClick={() => void pair()}
+                      >
+                        {saved ? 'Reconnect printer' : 'Connect printer'}
+                      </Button>
+                    )}
                     {connected && (
+                      <Button variant="secondary" icon={<Bluetooth className="size-4" />} loading={pairing} onClick={() => void pair()}>
+                        Change printer
+                      </Button>
+                    )}
+                    {saved && (
                       <Button variant="ghost" icon={<Unplug className="size-4" />} onClick={disconnectPrinter}>
-                        Disconnect
+                        Forget printer
                       </Button>
                     )}
                   </div>
+                  {saved && !canRestoreBluetooth() && bt && (
+                    <p className="mt-3 text-xs text-subtle">
+                      Note: this Chrome needs one tap on “Reconnect printer” each time the app is reopened. While the app stays open,
+                      it reconnects by itself.
+                    </p>
+                  )}
                   <Notice tone="warning" className="mt-4">
-                    <b>Not yet tested with a real printer.</b> Bluetooth printing is built for BLE thermal printers that
-                    accept ESC/POS, but it has not been checked with your printer model. Some printers only use “classic”
-                    Bluetooth, which browsers cannot reach. Do a test print before relying on it.
+                    <b>Check with a test print.</b> Bluetooth printing works with BLE thermal printers that accept ESC/POS. Printers
+                    that only use “classic” Bluetooth cannot be reached from a browser. Always do a test print after connecting.
                   </Notice>
                 </div>
               </div>
@@ -204,7 +238,7 @@ export function PrinterSettingsPage() {
               <ul className="mt-2 divide-y divide-line border-t border-line">
                 {jobs.map((j) => (
                   <li key={j.id}>
-                    <button type="button" onClick={() => setOpenJob(j)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-hover">
+                    <button type="button" onClick={() => setOpenJob(j)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-left hover:bg-hover">
                       <Printer className="size-4 text-muted" />
                       <span className="min-w-0 flex-1 truncate text-sm text-text">
                         {j.receiptNo}
@@ -214,6 +248,7 @@ export function PrinterSettingsPage() {
                         {j.transport} · {formatTime(j.at)}
                       </span>
                       {j.ok ? <Badge tone="success">OK</Badge> : <Badge tone="danger">Failed</Badge>}
+                      {j.error && <span className="w-full pl-7 text-xs text-danger-ink">{j.error}</span>}
                     </button>
                   </li>
                 ))}

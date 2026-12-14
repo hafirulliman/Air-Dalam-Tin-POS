@@ -5,10 +5,10 @@
  * transports (USB, network printer, a printing helper app…) can be added
  * later without touching the POS.
  *
- * BluetoothTransport is UNTESTED with real hardware so far. It follows the
- * common pattern for BLE thermal printers: find a writable characteristic and
- * send the data in small chunks. Many cheap printers only speak "classic"
- * Bluetooth (SPP), which browsers cannot use — those will not appear.
+ * BluetoothTransport talks to BLE thermal printers through Web Bluetooth:
+ * it finds the printer's data characteristic and sends the receipt in
+ * small pieces. Printers that only speak "classic" Bluetooth (SPP) cannot
+ * be reached from a browser.
  */
 
 export interface PrinterTransport {
@@ -30,19 +30,53 @@ export const PRINTER_SERVICES = [
   '0000ae30-0000-1000-8000-00805f9b34fb',
 ]
 
+/** The data ("print") characteristic of those services, tried first */
+const PRINT_CHARACTERISTICS = [
+  '00002af1-0000-1000-8000-00805f9b34fb',
+  'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+  '49535343-8841-43f4-a8d4-ecbe34729bb3',
+  '0000ff02-0000-1000-8000-00805f9b34fb',
+  '0000ffe1-0000-1000-8000-00805f9b34fb',
+  '0000ae01-0000-1000-8000-00805f9b34fb',
+]
+
+/**
+ * Bytes per Bluetooth write. A BLE packet carries 20 bytes unless the phone
+ * and printer agree on more; bigger writes fail on many Android tablets.
+ */
+const CHUNK = 20
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 export function bluetoothSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.bluetooth && window.isSecureContext
+}
+
+/** Chrome can give back printers paired before, without the picker */
+export function canRestoreBluetooth(): boolean {
+  return bluetoothSupported() && typeof navigator.bluetooth?.getDevices === 'function'
 }
 
 export class BluetoothTransport implements PrinterTransport {
   kind = 'bluetooth' as const
   name: string
+  readonly id: string
   private device: BluetoothDevice
   private characteristic: BluetoothRemoteGATTCharacteristic | null = null
+  private connecting: Promise<void> | null = null
+  /** One write job at a time: Bluetooth fails if two overlap */
+  private queue: Promise<unknown> = Promise.resolve()
+  /** Called when the printer drops (turned off, out of range) */
+  onDisconnect: (() => void) | null = null
 
   private constructor(device: BluetoothDevice) {
     this.device = device
+    this.id = device.id
     this.name = device.name || 'Bluetooth printer'
+    device.addEventListener('gattserverdisconnected', () => {
+      this.characteristic = null
+      this.onDisconnect?.()
+    })
   }
 
   /** Must be called from a tap/click (browser rule). Opens the device picker. */
@@ -54,38 +88,81 @@ export class BluetoothTransport implements PrinterTransport {
     return t
   }
 
-  private async connect() {
+  /** The printer chosen before, if Chrome still allows it. No picker, no tap needed. */
+  static async restore(id: string): Promise<BluetoothTransport | null> {
+    if (!canRestoreBluetooth()) return null
+    const devices = await navigator.bluetooth!.getDevices!()
+    const device = devices.find((d) => d.id === id)
+    return device ? new BluetoothTransport(device) : null
+  }
+
+  connect(): Promise<void> {
+    if (this.isConnected()) return Promise.resolve()
+    this.connecting ??= this.doConnect().finally(() => {
+      this.connecting = null
+    })
+    return this.connecting
+  }
+
+  private async doConnect() {
     const server = await this.device.gatt?.connect()
     if (!server) throw new Error('Could not connect to the printer.')
+    const writable: BluetoothRemoteGATTCharacteristic[] = []
     for (const service of await server.getPrimaryServices()) {
       for (const ch of await service.getCharacteristics()) {
-        if (ch.properties.writeWithoutResponse || ch.properties.write) {
-          this.characteristic = ch
-          return
-        }
+        if (ch.properties.writeWithoutResponse || ch.properties.write) writable.push(ch)
       }
     }
-    server.disconnect()
-    throw new Error('This device has no printable connection. It may not be a supported BLE printer.')
+    const known = PRINT_CHARACTERISTICS.map((u) => writable.find((c) => c.uuid.toLowerCase() === u)).find(Boolean)
+    const pick = known ?? writable[0]
+    if (!pick) {
+      server.disconnect()
+      throw new Error('This device has no printable connection. It may not be a supported BLE printer.')
+    }
+    this.characteristic = pick
   }
 
   isConnected() {
     return !!this.device.gatt?.connected && !!this.characteristic
   }
 
-  async write(data: Uint8Array) {
-    if (!this.isConnected()) await this.connect()
-    const ch = this.characteristic!
-    const chunk = 100 // small chunks: many printers have tiny buffers
-    for (let i = 0; i < data.length; i += chunk) {
-      const part = data.slice(i, i + chunk)
-      if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(part)
-      else await ch.writeValue(part)
-      await new Promise((r) => setTimeout(r, 20))
+  write(data: Uint8Array): Promise<void> {
+    const job = this.queue.then(() => this.send(data))
+    this.queue = job.catch(() => undefined)
+    return job
+  }
+
+  private async send(data: Uint8Array) {
+    await this.connect()
+    for (let i = 0; i < data.length; i += CHUNK) {
+      await this.writeChunk(new Uint8Array(data.subarray(i, i + CHUNK)))
+    }
+  }
+
+  private async writeChunk(part: Uint8Array<ArrayBuffer>) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (!this.isConnected()) await this.connect()
+        const ch = this.characteristic!
+        if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) {
+          await ch.writeValueWithoutResponse(part)
+          await sleep(8) // let the printer's small buffer keep up
+        } else {
+          await (ch.writeValueWithResponse ? ch.writeValueWithResponse(part) : ch.writeValue(part))
+        }
+        return
+      } catch (e) {
+        if (attempt >= 3) {
+          const msg = e instanceof Error ? e.message : String(e)
+          throw new Error(`Printer stopped answering (${msg}). Check it is on and near the tablet, then try again.`)
+        }
+        await sleep(150 * (attempt + 1))
+      }
     }
   }
 
   disconnect() {
+    this.onDisconnect = null
     this.device.gatt?.disconnect()
   }
 }

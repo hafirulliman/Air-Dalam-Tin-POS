@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { App } from './app/App'
 import { preventPinchZoom } from './lib/noZoom'
 import { startOutboxWorker } from './store/outbox'
+import { startPrinterAutoConnect } from './features/printing/printer'
 import './store/install'
 import './index.css'
 
@@ -15,6 +16,9 @@ preventPinchZoom()
 
 // Upload any sales that were saved on this device while offline
 startOutboxWorker()
+
+// Reconnect the Bluetooth printer chosen on this device (no picker when Chrome allows it)
+startPrinterAutoConnect()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
