@@ -83,7 +83,10 @@ export function PrinterSettingsPage() {
 
   return (
     <Page wide className="space-y-5">
-      <PageHeader title="Printer Settings" subtitle="Thermal receipt printer (ESC/POS), 58mm or 80mm. Saved on this device only." />
+      <PageHeader
+        title="Printer Settings"
+        subtitle={`Thermal receipt printer (ESC/POS), 58mm or 80mm. Saved on this device only. App version ${__APP_VERSION__} (${__APP_BUILD__})`}
+      />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-4">
@@ -206,7 +209,7 @@ export function PrinterSettingsPage() {
                   ]}
                 />
               </div>
-              <Toggle checked={settings.showLogo} onChange={(v) => updatePrinterSettings({ showLogo: v })} label="Print logo" description="Small logo at the top of each receipt." />
+              <Toggle checked={settings.showLogo} onChange={(v) => updatePrinterSettings({ showLogo: v })} label="Print logo" description="Small logo at the top of each receipt. The logo uses the most power: if the printer switches off while printing, charge it or turn this off." />
               <Toggle
                 checked={settings.autoPrint}
                 onChange={(v) => updatePrinterSettings({ autoPrint: v })}
