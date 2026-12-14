@@ -21,6 +21,7 @@ import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
 import { RefundDialog, usePrintRefund } from './RefundDialog'
+import { startOfDay } from '@/lib/dates'
 
 export function TransactionDetailPage() {
   const { id } = useParams()
@@ -79,7 +80,9 @@ export function TransactionDetailPage() {
   const refunds = tx.refunds ?? []
   const refunded = tx.refundedTotal ?? 0
   // Owner: any sale. Cashier: today's sales (the only ones a cashier can open)
-  const canRefund = tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
+  // Cashiers may refund only today's sales (the database checks this too)
+  const fromToday = new Date(tx.createdAt) >= startOfDay(new Date())
+  const canRefund = (isOwner || fromToday) && tx.status === 'completed' && !tx.pending && tx.items.some((i) => i.id && i.quantity > (i.refundedQty ?? 0))
   const canVoid = isOwner && tx.status === 'completed' && refunds.length === 0
 
   const reprint = async (kind: 'order' | 'receipt') => {

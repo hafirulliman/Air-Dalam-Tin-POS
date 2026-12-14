@@ -54,7 +54,9 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong. P
   if (isNetworkError(error)) return 'No connection to the server. Check the internet and try again.'
   const e = error as { message?: string; code?: string }
   if (e?.code === '42501' || /row-level security|permission denied/i.test(e?.message ?? '')) {
-    return 'Your account is not allowed to do this.'
+    // Our own database checks explain the reason; show it. Generic Postgres refusals get a plain sentence.
+    const own = e?.message && !/row-level security|permission denied|violates/i.test(e.message)
+    return own ? e.message! : 'Your account is not allowed to do this.'
   }
   if (e?.code === '23505') return 'This already exists.'
   if (e?.code === '23503') return 'This is still used somewhere else.'
