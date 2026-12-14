@@ -155,7 +155,7 @@ export function PosPage() {
           </div>
         </div>
         {/* Solid background: a see-through scroll area showed garbage lines between cards on some Android tablets */}
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-4 pb-28 sm:px-6 lg:pb-6">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas px-4 pt-4 pb-28 sm:px-6 lg:pb-6">
           {shown.length === 0 ? (
             <EmptyState icon={<SearchX />} title="No drinks found" description="Try another category or search word." />
           ) : (

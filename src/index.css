@@ -141,6 +141,8 @@
  */
 html {
   touch-action: pan-x pan-y;
+  /* the page itself never scrolls or bounces; only the app's own panels do */
+  overscroll-behavior: none;
 }
 @media (pointer: coarse) {
   input,
