@@ -70,12 +70,17 @@ export function encodeReceipt(
       }
       push(ESC, 0x61, line.align === 'center' ? 1 : line.align === 'right' ? 2 : 0)
       push(ESC, 0x45, line.bold ? 1 : 0)
-      push(GS, 0x21, line.large ? 0x11 : line.tall ? 0x01 : 0x00)
+      // Font B (smaller) for medium lines, then doubled: between normal and large
+      push(ESC, 0x4d, line.medium ? 1 : 0)
+      push(GS, 0x21, line.large || line.medium ? 0x11 : line.tall ? 0x01 : 0x00)
       // Double-height letters look squeezed together: give them a little space
       push(ESC, 0x20, line.tall ? TALL_LETTER_GAP : 0)
+      // Line spacing in dots: a gap after the last line of each drink, normal otherwise
+      if (line.gapAfter) push(ESC, 0x33, 50)
       push(...ascii(line.text), LF)
+      if (line.gapAfter) push(ESC, 0x32)
     }
-    push(ESC, 0x45, 0, GS, 0x21, 0, ESC, 0x20, 0, ESC, 0x61, 0)
+    push(ESC, 0x45, 0, ESC, 0x4d, 0, GS, 0x21, 0, ESC, 0x20, 0, ESC, 0x32, ESC, 0x61, 0)
     if (opts.cut) push(GS, 0x56, 66, 3) // feed + partial cut
     // Just enough paper to tear below the last line (print head to tear edge)
     else push(ESC, 0x64, 2)

@@ -24,6 +24,7 @@ export function splitColumns(text: string): { indent: number; left: string; righ
 /** Font size in dots for a line */
 export function px(line: ReceiptLine, base: number) {
   if (line.large) return Math.round(base * 1.9)
+  if (line.medium) return Math.round(base * 1.45)
   if (line.tall) return Math.round(base * 1.3)
   return base
 }
@@ -32,6 +33,7 @@ export function px(line: ReceiptLine, base: number) {
 export function lineHeight(line: ReceiptLine, base: number) {
   const size = px(line, base)
   if (line.large) return Math.round(size * 1.7)
+  if (line.medium) return Math.round(size * (line.gapAfter ? 1.75 : 1.3))
   if (line.tall) return Math.round(size * 1.75)
   return Math.round(size * 1.3)
 }

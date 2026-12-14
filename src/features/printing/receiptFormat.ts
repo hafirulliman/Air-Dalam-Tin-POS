@@ -20,11 +20,18 @@ export interface ReceiptLine {
   large?: boolean
   /** Double-height, normal-width text: bigger but still a full line of characters */
   tall?: boolean
+  /** Medium text: the printer's smaller font (B) at double width and height. Between normal and large. */
+  medium?: boolean
+  /** A little extra paper after this line (between drinks on the order slip) */
+  gapAfter?: boolean
   kind?: 'text' | 'divider' | 'logo' | 'feed'
 }
 
 /** Characters per line in the printer's standard font */
 export const CHARS_PER_LINE: Record<PaperWidth, number> = { 58: 32, 80: 48 }
+
+/** Characters per line in medium text (font B, 9 dots, at double width) */
+export const MEDIUM_CHARS_PER_LINE: Record<PaperWidth, number> = { 58: 21, 80: 32 }
 
 export const money = (sen: number) => (sen / 100).toFixed(2)
 
@@ -179,12 +186,12 @@ export function buildOrderSlip(
   lines.push(dots())
 
   for (const item of tx.items) {
-    // Drinks in double width and height: big, with normal letter shapes
-    // (double height alone made the letters look stretched). Half as many
-    // letters fit, so a long name continues on the next line, lined up.
+    // Drinks in medium letters with normal shapes, a small gap after each
+    // drink. A long name continues on the next line, lined up.
     const prefix = `${item.quantity}x `
-    wrap(item.name, Math.floor(w / 2) - prefix.length).forEach((t, i) =>
-      lines.push({ text: (i ? ' '.repeat(prefix.length) : prefix) + t, bold: true, large: true }),
+    const parts = wrap(item.name, MEDIUM_CHARS_PER_LINE[opts.paperWidth] - prefix.length)
+    parts.forEach((t, i) =>
+      lines.push({ text: (i ? ' '.repeat(prefix.length) : prefix) + t, bold: true, medium: true, gapAfter: i === parts.length - 1 }),
     )
     const refunded = item.refundedQty ?? 0
     if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
