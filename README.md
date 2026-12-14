@@ -26,7 +26,7 @@ A point-of-sale web app for **Air Dalam Tin**. A tablet (or your phone) runs the
 | Offline sales queue (sale saved on device, uploaded when back online) | ✅ Working, tested (simulated offline in a browser) |
 | Install as app (PWA) | ✅ Built. Check it on your own phone after deploying |
 | Receipt preview and **printer test mode** (no printer needed) | ✅ Working, tested |
-| **Bluetooth receipt printing** | ⚠️ Built; first try on an MPT-II failed, fixed (20-byte writes) but **not yet confirmed on the real printer.** See [Printing](#printing) |
+| **Bluetooth receipt printing** | ✅ Printed on a real JK-5802P (shows as MPT-II) from Chrome on an Android tablet. Other printers: do a test print. See [Printing](#printing) |
 
 "Tested" means checked by automated tests against a real Supabase database (database rules, live updates) and a real browser on a phone-sized and tablet-sized screen. It has not yet been tried on your own Android tablet or phone.
 

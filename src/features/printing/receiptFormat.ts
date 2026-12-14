@@ -146,46 +146,38 @@ export function buildRefundReceipt(
 }
 
 /**
- * Order slip: what to make, for whoever prepares the drinks. Big order number,
- * drinks and quantities, no prices.
+ * Order slip: what to make, for whoever prepares the drinks. A simple ticket:
+ * big order number, time and cashier, then the drinks. No prices.
  */
 export function buildOrderSlip(
   tx: Transaction,
-  business: BusinessSettings,
+  _business: BusinessSettings,
   opts: { paperWidth: PaperWidth; reprint?: boolean },
 ): ReceiptLine[] {
   const w = CHARS_PER_LINE[opts.paperWidth]
-  const half = Math.floor(w / 2)
   const lines: ReceiptLine[] = []
-  const divider = (): ReceiptLine => ({ text: '-'.repeat(w), kind: 'divider' })
+  const dots = (): ReceiptLine => ({ text: '.'.repeat(w), kind: 'divider' })
   const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
-    wrap(text, extra.large ? half : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
-  const row = (l: string, r: string, extra: Partial<ReceiptLine> = {}) => lines.push({ text: columns(l, r, w), ...extra })
+    wrap(text, extra.large ? Math.floor(w / 2) : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
 
-  center(business.name.toUpperCase(), { bold: true })
-  center('ORDER', { bold: true, large: true })
   center(`#${tx.receiptNo}`, { bold: true, large: true })
-  if (opts.reprint) center('*** REPRINT ***', { bold: true })
+  if (opts.reprint) center('REPRINT')
   if (tx.status === 'voided') center('*** VOIDED - DO NOT MAKE ***', { bold: true })
-  if (tx.isSample) center('*** TRAINING - NOT A SALE ***', { bold: true })
-  lines.push(divider())
+  if (tx.isSample) center('TRAINING - NOT A SALE')
 
   const d = new Date(tx.createdAt)
   const date = d.toLocaleDateString('en-MY', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const time = d.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
-  row('Date', `${date} ${time}`)
-  row('Cashier', tx.cashierName)
-  lines.push(divider())
+  const time = d.toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()
+  lines.push({ text: `${date} ${time}` })
+  wrap(tx.cashierName, w).forEach((t) => lines.push({ text: t }))
+  lines.push(dots())
 
   for (const item of tx.items) {
-    // Large text is double width: half as many characters fit
-    wrap(`${item.quantity} x ${item.name}`, half).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, large: true }))
+    wrap(`${item.quantity} x ${item.name}`, w).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true }))
     const refunded = item.refundedQty ?? 0
-    if (refunded > 0) lines.push({ text: `  (${refunded} refunded)` })
+    if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
   }
-  lines.push(divider())
-  const units = tx.items.reduce((s, i) => s + i.quantity, 0)
-  row('Total drinks', String(units), { bold: true })
+  lines.push(dots())
   lines.push({ text: '', kind: 'feed' })
   return lines
 }
