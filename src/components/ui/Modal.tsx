@@ -92,7 +92,7 @@ export function Modal({
             )}
           </div>
         )}
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6">{children}</div>
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-card px-5 pb-5 sm:px-6">{children}</div>
         {footer && <div className="shrink-0 border-t border-line bg-panel/60 px-5 py-4 sm:px-6">{footer}</div>}
       </div>
     </div>,

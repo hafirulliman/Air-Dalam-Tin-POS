@@ -97,8 +97,8 @@ export function PosPage() {
     setCheckoutOpen(true)
   }
 
-  const panel = (
-    <CartPanel totals={totals} onPay={openPay} onDiscount={() => {
+  const panel = (surface: 'bg-panel' | 'bg-card') => (
+    <CartPanel surface={surface} totals={totals} onPay={openPay} onDiscount={() => {
         setDiscountKey((k) => k + 1)
         setDiscountOpen(true)
       }} onIncrease={increase} className="h-full" />
@@ -156,7 +156,7 @@ export function PosPage() {
       </section>
 
       {/* Order panel — large screens */}
-      <aside className="hidden w-[340px] shrink-0 border-l border-line bg-panel lg:block xl:w-[380px]">{panel}</aside>
+      <aside className="hidden w-[340px] shrink-0 border-l border-line bg-panel lg:block xl:w-[380px]">{panel('bg-panel')}</aside>
 
       {/* Order bar — smaller screens */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-3 sm:p-4 lg:hidden">
@@ -178,7 +178,7 @@ export function PosPage() {
       </div>
 
       <Modal open={sheetOpen} onClose={() => setSheetOpen(false)} hideClose size="md">
-        <div className="-mx-5 -mb-5 h-[min(78dvh,640px)] sm:-mx-6">{panel}</div>
+        <div className="-mx-5 -mb-5 h-[min(78dvh,640px)] sm:-mx-6">{panel('bg-card')}</div>
       </Modal>
 
       <DiscountDialog

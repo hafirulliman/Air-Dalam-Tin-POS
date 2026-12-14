@@ -15,12 +15,15 @@ export function CartPanel({
   onDiscount,
   onIncrease,
   className,
+  surface = 'bg-panel',
 }: {
   totals: CartTotals
   onPay: () => void
   onDiscount: () => void
   onIncrease: (productId: string) => void
   className?: string
+  /** Solid background of the scrolling list, matching where the panel sits */
+  surface?: 'bg-panel' | 'bg-card'
 }) {
   const cart = useCart()
   const [confirmClear, setConfirmClear] = useState(false)
@@ -40,7 +43,8 @@ export function CartPanel({
         </IconButton>
       </div>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3">
+      {/* Solid background: a see-through scroll area showed garbage lines on some Android tablets */}
+      <div className={cn('scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3', surface)}>
         {empty ? (
           <EmptyState
             className="h-full"

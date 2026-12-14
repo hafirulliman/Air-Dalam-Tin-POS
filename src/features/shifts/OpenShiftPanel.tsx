@@ -56,7 +56,7 @@ export function OpenShiftPanel({
   }
 
   return (
-    <div className="flex h-full items-start justify-center overflow-y-auto px-4 py-6 sm:items-center">
+    <div className="flex h-full items-start justify-center overflow-y-auto bg-canvas px-4 py-6 sm:items-center">
       <Card className="w-full max-w-md p-5 sm:p-6">
         <div className="flex items-center gap-3">
           <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-2xl', sample ? 'bg-warning/15 text-warning-ink' : 'bg-brand/15 text-brand-ink')}>
