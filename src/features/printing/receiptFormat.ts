@@ -15,6 +15,8 @@ export interface ReceiptLine {
   bold?: boolean
   /** Double-height/width text on the printer */
   large?: boolean
+  /** Double-height, normal-width text: bigger but still a full line of characters */
+  tall?: boolean
   kind?: 'text' | 'divider' | 'logo' | 'feed'
 }
 
@@ -173,7 +175,7 @@ export function buildOrderSlip(
   lines.push(dots())
 
   for (const item of tx.items) {
-    wrap(`${item.quantity} x ${item.name}`, w).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true }))
+    wrap(`${item.quantity} x ${item.name}`, w).forEach((t, i) => lines.push({ text: i ? `    ${t}` : t, bold: true, tall: true }))
     const refunded = item.refundedQty ?? 0
     if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
   }

@@ -70,7 +70,7 @@ export function encodeReceipt(
       }
       push(ESC, 0x61, line.align === 'center' ? 1 : line.align === 'right' ? 2 : 0)
       push(ESC, 0x45, line.bold ? 1 : 0)
-      push(GS, 0x21, line.large ? 0x11 : 0x00)
+      push(GS, 0x21, line.large ? 0x11 : line.tall ? 0x01 : 0x00)
       push(...ascii(line.text), LF)
     }
     push(ESC, 0x45, 0, GS, 0x21, 0, ESC, 0x61, 0)

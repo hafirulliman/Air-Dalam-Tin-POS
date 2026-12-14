@@ -62,6 +62,14 @@ export function ReceiptPaper({
               )
             }
             if (l.kind === 'feed') return <div key={i} className="h-2" />
+            if (l.tall) {
+              // Printer: double height, normal width
+              return (
+                <div key={i} className={cn('h-[2.7em]', l.bold && 'font-bold')} style={{ textAlign: l.align ?? 'left' }}>
+                  <span className="inline-block origin-top scale-y-200">{l.text || ' '}</span>
+                </div>
+              )
+            }
             return (
               <div
                 key={i}
