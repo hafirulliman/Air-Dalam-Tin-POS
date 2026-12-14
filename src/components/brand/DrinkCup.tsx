@@ -69,6 +69,8 @@ function lighten(hex: string, amount: number): string {
 
 const BODY = 'M27 16h46v95a7 7 0 0 1-7 7H34a7 7 0 0 1-7-7Z'
 const MILK = '#f8f1e6'
+/** Flavour syrup settled at the bottom, with a wavy top */
+const SYRUP = 'M20 104c6-3 10 2 16 0s10-3 16 0 10 2 16-1 8 1 12 0v18H20Z'
 /** Teh O: every Tea drink is tea-coloured, with its flavour syrup at the bottom */
 const TEH_O = '#b8621f'
 /** Blue soda layer on top of every Sparkle drink */
@@ -178,16 +180,10 @@ export function DrinkCup({
       <ellipse cx="50" cy="120" rx="26" ry="3" fill="#000" opacity=".35" />
       <g clipPath={`url(#${clip})`}>
         {liquid}
-        {/* syrup settled at the bottom */}
-        {style === 'tea' ? (
-          // Tea: a deeper layer of the flavour so lemon, mango, peach… still show
-          <path d="M20 96c6-3 10 2 16 0s10-3 16 0 10 2 16-1 8 1 12 0v26H20Z" fill={main} />
-        ) : (
-          <>
-            <rect x="20" y="105" width="60" height="16" fill={main} />
-            <rect x="20" y="105" width="60" height="16" fill="#000" opacity=".2" />
-          </>
-        )}
+        {/* flavour syrup settled at the bottom */}
+        <path d={SYRUP} fill={main} />
+        {/* a little darker where the drink itself is already the flavour colour, so the wave shows */}
+        {(style === 'plain' || style === 'sparkle' || style === 'cloud') && <path d={SYRUP} fill="#000" opacity=".2" />}
         <rect x="20" y="10" width="60" height="110" fill={`url(#${glass})`} />
       </g>
       <path d={BODY} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.2" />

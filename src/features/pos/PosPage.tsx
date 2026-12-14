@@ -61,12 +61,22 @@ export function PosPage() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     const activeCats = new Set(visibleCategories.map((c) => c.id))
-    return sellable.filter(
-      (p) =>
-        activeCats.has(p.categoryId) &&
-        (category === 'all' || p.categoryId === category) &&
-        (!q || p.name.toLowerCase().includes(q)),
-    )
+    const catOrder = new Map(visibleCategories.map((c, i) => [c.id, i]))
+    // Chocolate drinks come after the other drinks of the same category (Milky, then the choco ones)
+    const choco = (name: string) => (/choco|cookie/i.test(name) ? 1 : 0)
+    return sellable
+      .filter(
+        (p) =>
+          activeCats.has(p.categoryId) &&
+          (category === 'all' || p.categoryId === category) &&
+          (!q || p.name.toLowerCase().includes(q)),
+      )
+      .sort(
+        (a, b) =>
+          (catOrder.get(a.categoryId) ?? 0) - (catOrder.get(b.categoryId) ?? 0) ||
+          choco(a.name) - choco(b.name) ||
+          a.name.localeCompare(b.name),
+      )
   }, [sellable, visibleCategories, category, query])
 
   const totals = useMemo(() => priceCart(cart.lines, products, cart.discount), [cart.lines, cart.discount, products])
