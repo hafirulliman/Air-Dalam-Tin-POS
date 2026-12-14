@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, ClipboardList, CloudOff, Eye, FlaskConical, Printer } from 'lucide-react'
+import { CheckCircle2, CloudOff, FlaskConical, Printer } from 'lucide-react'
 import type { PaymentMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Button } from '@/components/ui/Button'
@@ -169,17 +169,9 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
             </div>
           )}
 
-          <div className="mt-5 grid w-full grid-cols-3 gap-2">
-            <Button variant="secondary" icon={<Eye className="size-4" />} disabled={!armed} onClick={() => setShowReceipt((v) => !v)}>
-              {showReceipt ? 'Hide' : 'View'}
-            </Button>
-            <Button variant="secondary" icon={<ClipboardList className="size-4" />} disabled={!armed || printing} onClick={() => void printOrder(done)}>
-              Order slip
-            </Button>
-            <Button variant="secondary" icon={<Printer className="size-4" />} disabled={!armed || printing} onClick={() => void print(done)}>
-              Receipt
-            </Button>
-          </div>
+          <Button variant="secondary" block className="mt-5" icon={<Printer className="size-4" />} disabled={!armed || printing} onClick={() => void print(done)}>
+            {printer.mode === 'preview' ? 'Receipt (test print)' : 'Print receipt'}
+          </Button>
           {printer.mode === 'preview' && <p className="mt-2 text-[11px] text-subtle">Printer is in test mode: receipts are shown on screen, nothing is printed.</p>}
           <div className="mt-4 grid w-full grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
             <Button variant="ghost" disabled={!armed || queued} onClick={() => navigate(`/sales/${done.id}`)}>
