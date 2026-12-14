@@ -41,6 +41,10 @@ export interface PrintJob {
   lines: ReceiptLine[]
   reprint: boolean
   font: 'sans' | 'printer'
+  /** Time spent reconnecting the printer before sending, in ms */
+  connectMs: number
+  /** Time spent sending the data, in ms */
+  sendMs: number
 }
 
 interface PrinterState {
@@ -143,7 +147,7 @@ async function connectSaved(): Promise<boolean> {
     return true
   } catch {
     set({ link: 'lost' })
-    if (document.visibilityState === 'visible') scheduleReconnect(10_000)
+    if (document.visibilityState === 'visible') scheduleReconnect(5_000)
     return false
   }
 }
@@ -173,6 +177,14 @@ export async function reconnectPrinter(): Promise<string> {
   const { settings } = state
   if (settings.btDeviceId && state.link !== 'needs-tap' && (await connectSaved())) return settings.btName ?? 'printer'
   return pairBluetoothPrinter()
+}
+
+/**
+ * Called when the cashier taps Pay: reconnects the printer now if it has
+ * dropped, so the order slip does not wait for it after payment.
+ */
+export function warmUpPrinter() {
+  if (state.settings.mode === 'bluetooth' && state.link !== 'connected' && state.link !== 'connecting') void connectSaved()
 }
 
 /** Start-up: reconnect the saved printer, and again whenever the app is reopened */
@@ -244,6 +256,7 @@ export async function printLines(
   }
 
   let transport: PrinterTransport
+  const t0 = performance.now()
   if (settings.mode === 'bluetooth') {
     if (!state.transport?.isConnected()) await connectSaved()
     if (!state.transport) {
@@ -268,10 +281,14 @@ export async function printLines(
     lines,
     reprint: !!opts.reprint,
     font,
+    connectMs: Math.round(performance.now() - t0),
+    sendMs: 0,
   }
   set({ busy: true })
+  const t1 = performance.now()
   try {
     await transport.write(bytes)
+    job.sendMs = Math.round(performance.now() - t1)
   } catch (e) {
     job.ok = false
     job.error = e instanceof Error ? e.message : 'Printing failed.'

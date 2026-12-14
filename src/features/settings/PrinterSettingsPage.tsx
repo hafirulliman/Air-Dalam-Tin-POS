@@ -300,7 +300,9 @@ export function PrinterSettingsPage() {
                         {j.reprint && ' (reprint)'}
                       </span>
                       <span className="text-xs text-muted">
-                        {j.transport} · {formatTime(j.at)}
+                        {j.bytes.length.toLocaleString()} bytes
+                        {j.ok && !j.transport.startsWith('Test mode') && ` · ${((j.connectMs + j.sendMs) / 1000).toFixed(1)} s`}
+                        {j.connectMs > 500 && ` (reconnect ${(j.connectMs / 1000).toFixed(1)} s)`} · {formatTime(j.at)}
                       </span>
                       {j.ok ? <Badge tone="success">OK</Badge> : <Badge tone="danger">Failed</Badge>}
                       {j.error && <span className="w-full pl-7 text-xs text-danger-ink">{j.error}</span>}

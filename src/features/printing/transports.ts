@@ -58,6 +58,9 @@ const CHUNK = 20
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** One 20-byte write normally takes a few ms; longer than this, the link is stuck */
+const WRITE_TIMEOUT_MS = 3_000
+
 export function bluetoothSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.bluetooth && window.isSecureContext
 }
@@ -165,11 +168,14 @@ export class BluetoothTransport implements PrinterTransport {
       try {
         if (!this.isConnected()) await this.connect()
         const ch = this.characteristic!
-        if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) {
-          await ch.writeValueWithoutResponse(part)
-        } else {
-          await (ch.writeValueWithResponse ? ch.writeValueWithResponse(part) : ch.writeValue(part))
-        }
+        const write =
+          ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse
+            ? ch.writeValueWithoutResponse(part)
+            : ch.writeValueWithResponse
+              ? ch.writeValueWithResponse(part)
+              : ch.writeValue(part)
+        // A write that never finishes means the link is half dead: give up on it and retry
+        await Promise.race([write, sleep(WRITE_TIMEOUT_MS).then(() => Promise.reject(new Error('no answer')))])
         return
       } catch (e) {
         if (attempt >= 3) {

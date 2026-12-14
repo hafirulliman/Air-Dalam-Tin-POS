@@ -15,6 +15,7 @@ import { CloseShiftDialog } from '@/features/shifts/CloseShiftDialog'
 import { OpenShiftPanel } from '@/features/shifts/OpenShiftPanel'
 import { ShiftBar } from '@/features/shifts/ShiftBar'
 import { PrinterStatusBar } from '@/features/printing/PrinterStatusBar'
+import { warmUpPrinter } from '@/features/printing/printer'
 import { CartPanel } from './CartPanel'
 import { CheckoutDialog } from './CheckoutDialog'
 import { DiscountDialog } from './DiscountDialog'
@@ -102,6 +103,7 @@ export function PosPage() {
   )
 
   const openPay = () => {
+    warmUpPrinter()
     setSheetOpen(false)
     setCheckoutKey((k) => k + 1)
     setCheckoutOpen(true)
