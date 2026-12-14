@@ -131,7 +131,8 @@ export function PosPage() {
     <div className="flex h-full min-h-0">
       {/* Catalogue */}
       <section className="flex min-w-0 flex-1 flex-col bg-canvas">
-        <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
+        {/* Fixed header: a gap and a line below the tabs, so scrolled cards do not touch them */}
+        <div className="space-y-3 border-b border-line px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
           {shift.shift ? (
             <ShiftBar shift={shift.shift} fromCache={shift.fromCache} onClose={() => shift.shift && setClosing({ shift: shift.shift, key: Date.now() })} />
           ) : (
