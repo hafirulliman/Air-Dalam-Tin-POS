@@ -185,8 +185,8 @@ export function startPrinterAutoConnect() {
 }
 
 /** Opens the Bluetooth picker. Call from a button tap. The choice is remembered. */
-export async function pairBluetoothPrinter(): Promise<string> {
-  const t = await BluetoothTransport.pair()
+export async function pairBluetoothPrinter(opts: { showAll?: boolean } = {}): Promise<string> {
+  const t = await BluetoothTransport.pair({ showAll: opts.showAll, savedName: state.settings.btName })
   adopt(t)
   updatePrinterSettings({ mode: 'bluetooth', btDeviceId: t.id, btName: t.name })
   set({ link: 'connected' })

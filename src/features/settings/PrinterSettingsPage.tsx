@@ -53,10 +53,10 @@ export function PrinterSettingsPage() {
   const saved = !!settings.btDeviceId
   const sample = testReceipt(user.name)
 
-  const pair = async () => {
+  const pair = async (showAll = false) => {
     setPairing(true)
     try {
-      const name = await pairBluetoothPrinter()
+      const name = await pairBluetoothPrinter({ showAll })
       toast({ tone: 'success', title: `Connected to ${name}`, description: 'Now tap “Test print” to check that it really prints.' })
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not connect.'
@@ -176,6 +176,14 @@ export function PrinterSettingsPage() {
                       </Button>
                     )}
                   </div>
+                  {bt && (
+                    <p className="mt-3 text-xs text-subtle">
+                      Only printers are listed. Printer not in the list?{' '}
+                      <button type="button" className="font-medium text-brand-ink underline underline-offset-2" onClick={() => void pair(true)}>
+                        Show all Bluetooth devices
+                      </button>
+                    </p>
+                  )}
                   {saved && !canRestoreBluetooth() && bt && (
                     <p className="mt-3 text-xs text-subtle">
                       Note: this Chrome needs one tap on “Reconnect printer” each time the app is reopened. While the app stays open,

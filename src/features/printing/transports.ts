@@ -30,6 +30,16 @@ export const PRINTER_SERVICES = [
   '0000ae30-0000-1000-8000-00805f9b34fb',
 ]
 
+/**
+ * Name starts of common receipt printers. The picker lists only devices
+ * whose name starts like this, or that announce a printer service, so
+ * TVs, watches and unnamed devices stay out of the list.
+ */
+const PRINTER_NAMES = [
+  'MPT', 'MTP', 'JK', 'PT-', 'PT2', 'RPP', 'XP-', 'POS', 'Printer', 'printer', 'PRINTER', 'BT', 'Thermal', 'GOOJPRT',
+  'InnerPrinter', 'PeriPage', 'Paperang', 'MP2', 'MP-', 'HM-', 'ZJ', 'SP-', 'QR', 'Q2', 'M58', 'M80', 'P58', 'P80', 'EM5',
+]
+
 /** The data ("print") characteristic of those services, tried first */
 const PRINT_CHARACTERISTICS = [
   '00002af1-0000-1000-8000-00805f9b34fb',
@@ -80,9 +90,17 @@ export class BluetoothTransport implements PrinterTransport {
   }
 
   /** Must be called from a tap/click (browser rule). Opens the device picker. */
-  static async pair(): Promise<BluetoothTransport> {
+  static async pair(opts: { showAll?: boolean; savedName?: string } = {}): Promise<BluetoothTransport> {
     if (!bluetoothSupported()) throw new Error('This browser cannot use Bluetooth printers. Use Chrome on Android, Windows or macOS.')
-    const device = await navigator.bluetooth!.requestDevice({ acceptAllDevices: true, optionalServices: PRINTER_SERVICES })
+    const names = opts.savedName ? [opts.savedName, ...PRINTER_NAMES] : PRINTER_NAMES
+    const device = await navigator.bluetooth!.requestDevice(
+      opts.showAll
+        ? { acceptAllDevices: true, optionalServices: PRINTER_SERVICES }
+        : {
+            filters: [...names.map((namePrefix) => ({ namePrefix })), ...PRINTER_SERVICES.map((s) => ({ services: [s] }))],
+            optionalServices: PRINTER_SERVICES,
+          },
+    )
     const t = new BluetoothTransport(device)
     await t.connect()
     return t
