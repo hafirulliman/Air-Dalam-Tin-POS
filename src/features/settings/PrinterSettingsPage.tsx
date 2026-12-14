@@ -229,9 +229,15 @@ export function PrinterSettingsPage() {
               </div>
               <Toggle checked={settings.showLogo} onChange={(v) => updatePrinterSettings({ showLogo: v })} label="Print logo" description="Small logo at the top of each receipt. The logo uses the most power: if the printer switches off while printing, charge it or turn this off." />
               <Toggle
+                checked={settings.autoPrintOrder}
+                onChange={(v) => updatePrinterSettings({ autoPrintOrder: v })}
+                label="Print order slip after each sale"
+                description="The drinks to make, no prices. Printed even when offline (with a temporary number). Bluetooth printer only."
+              />
+              <Toggle
                 checked={settings.autoPrint}
                 onChange={(v) => updatePrinterSettings({ autoPrint: v })}
-                label="Print automatically after each sale"
+                label="Print customer receipt after each sale"
                 description="Offline sales are not auto-printed until they upload and get a real receipt number."
               />
               <Toggle checked={settings.cut} onChange={(v) => updatePrinterSettings({ cut: v })} label="Cut paper" description="Only for printers with an auto-cutter." />

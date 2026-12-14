@@ -136,9 +136,9 @@ export class BluetoothTransport implements PrinterTransport {
     await this.connect()
     for (let i = 0, n = 0; i < data.length; i += CHUNK, n++) {
       await this.writeChunk(new Uint8Array(data.subarray(i, i + CHUNK)))
-      // A short pause every 80 bytes (about 10 KB a second at most): slower
-      // than the printer prints, so its small buffer never overflows
-      if (n % 4 === 3) await sleep(8)
+      // Bluetooth itself paces the writes; a tiny pause every 320 bytes gives
+      // the printer's small buffer a moment to catch up
+      if (n % 16 === 15) await sleep(4)
     }
   }
 

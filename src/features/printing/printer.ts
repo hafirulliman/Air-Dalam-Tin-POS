@@ -19,6 +19,7 @@ export const DEFAULT_PRINTER: PrinterSettings = {
   mode: 'preview',
   paperWidth: 58,
   autoPrint: false,
+  autoPrintOrder: true,
   showLogo: true,
   copies: 1,
   cut: false,

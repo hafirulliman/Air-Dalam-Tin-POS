@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, CloudOff, Eye, FlaskConical, Printer } from 'lucide-react'
+import { CheckCircle2, ClipboardList, CloudOff, Eye, FlaskConical, Printer } from 'lucide-react'
 import type { PaymentMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +14,8 @@ import { PAYMENT_LABELS, PAYMENT_ORDER, formatRM, formatTime, parseRM } from '@/
 import { useCart } from '@/store/cart'
 import { newId, useAppData } from '@/store/dataStore'
 import { useTrainingMode } from '@/store/mode'
-import { printReceipt, usePrinter } from '@/features/printing/printer'
+import { printLines, printReceipt, usePrinter } from '@/features/printing/printer'
+import { buildOrderSlip } from '@/features/printing/receiptFormat'
 import { SaleError, completeSale } from './saleService'
 import { useCurrentUser } from '@/store/session'
 import { loadShift } from '@/store/shift'
@@ -64,6 +65,16 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
   const cashOk = method !== 'cash' || (Number.isFinite(cash) && cash >= totals.total)
   const change = method === 'cash' && Number.isFinite(cash) ? cash - totals.total : 0
 
+  /** Order slip: drinks to make, no prices. Also for offline sales (temporary number). */
+  const printOrder = async (tx: Transaction) => {
+    try {
+      await printLines(buildOrderSlip(tx, business, { paperWidth: printer.paperWidth }), `Order ${tx.receiptNo}`)
+      if (printer.mode === 'preview') toast({ tone: 'info', title: 'Test print only', description: 'No printer is used in test mode. The order slip is in Printer Settings.' })
+    } catch (e) {
+      toast({ tone: 'error', title: 'Order slip not printed', description: e instanceof Error ? e.message : 'Printing failed.' })
+    }
+  }
+
   const print = async (tx: Transaction) => {
     try {
       await printReceipt(tx, business)
@@ -95,7 +106,11 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
       cart.clear()
       setQueued(result.queued)
       setDone(result.tx)
-      if (printer.autoPrint && !result.queued) void print(result.tx)
+      // Printer jobs run one after another: order slip first, then the receipt
+      if (printer.mode === 'bluetooth') {
+        if (printer.autoPrintOrder) void printOrder(result.tx)
+        if (printer.autoPrint && !result.queued) void print(result.tx)
+      } else if (printer.autoPrint && !result.queued) void print(result.tx)
     } catch (e) {
       // Nothing was saved, so the same order can be tried again safely
       submitting.current = false
@@ -154,12 +169,15 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
             </div>
           )}
 
-          <div className="mt-5 grid w-full grid-cols-2 gap-3">
+          <div className="mt-5 grid w-full grid-cols-3 gap-2">
             <Button variant="secondary" icon={<Eye className="size-4" />} disabled={!armed} onClick={() => setShowReceipt((v) => !v)}>
-              {showReceipt ? 'Hide receipt' : 'View receipt'}
+              {showReceipt ? 'Hide' : 'View'}
             </Button>
-            <Button variant="secondary" icon={<Printer className="size-4" />} disabled={!armed} loading={printing} onClick={() => void print(done)}>
-              {printer.mode === 'preview' ? 'Test print' : 'Print'}
+            <Button variant="secondary" icon={<ClipboardList className="size-4" />} disabled={!armed || printing} onClick={() => void printOrder(done)}>
+              Order slip
+            </Button>
+            <Button variant="secondary" icon={<Printer className="size-4" />} disabled={!armed || printing} onClick={() => void print(done)}>
+              Receipt
             </Button>
           </div>
           {printer.mode === 'preview' && <p className="mt-2 text-[11px] text-subtle">Printer is in test mode: receipts are shown on screen, nothing is printed.</p>}

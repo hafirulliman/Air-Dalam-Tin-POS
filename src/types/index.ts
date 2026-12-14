@@ -142,7 +142,10 @@ export interface PrinterSettings {
   /** preview = test mode, no printer needed; bluetooth = ESC/POS printer via Web Bluetooth */
   mode: 'preview' | 'bluetooth'
   paperWidth: PaperWidth
+  /** Customer receipt after each sale */
   autoPrint: boolean
+  /** Order slip (drinks to make) after each sale */
+  autoPrintOrder: boolean
   showLogo: boolean
   copies: number
   /** Cut paper after each receipt (printers without a cutter ignore it) */
