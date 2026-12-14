@@ -99,6 +99,5 @@ export function buildShiftReport(
     divider()
   }
   center(`Printed ${dateTime((opts.printedAt ?? new Date()).toISOString())}`)
-  lines.push({ text: '', kind: 'feed' })
   return lines
 }

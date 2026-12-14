@@ -110,7 +110,6 @@ export function buildReceipt(
   }
   lines.push(divider())
   if (business.receiptFooter) center(business.receiptFooter)
-  lines.push({ text: '', kind: 'feed' })
   return lines
 }
 
@@ -153,7 +152,6 @@ export function buildRefundReceipt(
   row('Refunded by', refund.method === 'cash' ? 'Cash' : 'QR Pay')
   if (refund.reason) wrap(`Reason: ${refund.reason}`, w).forEach((t) => lines.push({ text: t }))
   lines.push(divider())
-  lines.push({ text: '', kind: 'feed' })
   return lines
 }
 
@@ -172,7 +170,8 @@ export function buildOrderSlip(
   const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
     wrap(text, extra.large ? Math.floor(w / 2) : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
 
-  lines.push({ text: '', kind: 'feed' })
+  // No blank line above or below: less paper. The printer still feeds just
+  // enough at the end to tear below the last line.
   center(`#${tx.receiptNo}`, { bold: true, large: true })
   if (opts.reprint) center('REPRINT')
   if (tx.status === 'voided') center('*** VOIDED - DO NOT MAKE ***', { bold: true })
@@ -185,18 +184,17 @@ export function buildOrderSlip(
   wrap(tx.cashierName, w).forEach((t) => lines.push({ text: t }))
   lines.push(dots())
 
-  for (const item of tx.items) {
+  tx.items.forEach((item, n) => {
     // Drinks in medium letters with normal shapes, a small gap after each
     // drink. A long name continues on the next line, lined up.
     const prefix = `${item.quantity}x `
     const parts = wrap(item.name, MEDIUM_CHARS_PER_LINE[opts.paperWidth] - prefix.length)
     parts.forEach((t, i) =>
-      lines.push({ text: (i ? ' '.repeat(prefix.length) : prefix) + t, bold: true, medium: true, gapAfter: i === parts.length - 1 }),
+      lines.push({ text: (i ? ' '.repeat(prefix.length) : prefix) + t, bold: true, medium: true, gapAfter: i === parts.length - 1 && n < tx.items.length - 1 }),
     )
     const refunded = item.refundedQty ?? 0
     if (refunded > 0) lines.push({ text: `    (${refunded} refunded)` })
-  }
+  })
   lines.push(dots())
-  lines.push({ text: '', kind: 'feed' })
   return lines
 }
