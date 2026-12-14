@@ -9,7 +9,21 @@ import './store/install'
 import './index.css'
 
 // Offline app shell + installability. Updates install themselves in the background.
-if (import.meta.env.PROD) registerSW({ immediate: true })
+if (import.meta.env.PROD) {
+  registerSW({
+    immediate: true,
+    // An installed app on a tablet is often only resumed, never reloaded, so it
+    // would not notice an update. Check when it comes back to the front and every 30 minutes.
+    onRegisteredSW(_url, registration) {
+      if (!registration) return
+      const check = () => {
+        if (navigator.onLine) void registration.update().catch(() => undefined)
+      }
+      setInterval(check, 30 * 60 * 1000)
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
+    },
+  })
+}
 
 // Behave like an app: no pinch or double-tap zoom on phones and tablets
 preventPinchZoom()
