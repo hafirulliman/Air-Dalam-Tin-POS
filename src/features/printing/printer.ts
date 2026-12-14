@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import type { BusinessSettings, PrinterSettings, Transaction } from '@/types'
 import { PRINT_DOTS, encodeReceipt, imageToRaster } from './escpos'
-import { encodeReceiptImage } from './imageReceipt'
+import { encodeReceiptImage, pictureBody } from './imageReceipt'
 import { buildOrderSlip, buildReceipt, type ReceiptLine } from './receiptFormat'
 import { BluetoothTransport, PreviewTransport, type PrinterTransport } from './transports'
 
@@ -246,9 +246,26 @@ export async function printLines(
   opts: { reprint?: boolean; font?: 'sans' | 'printer' } = {},
 ): Promise<PrintJob> {
   const { settings } = state
-  const font = opts.font ?? settings.font
+  let font = opts.font ?? settings.font
   let bytes: Uint8Array
-  if (font === 'sans') {
+  if (font === 'sans' && lines.some((l) => l.medium)) {
+    font = 'printer' // what the slip mostly is; the on-screen copy draws the drinks in sans-serif
+    // Order slip: only the drinks as a sans-serif picture, the rest in the
+    // printer's own font. About half the data of an all-picture slip.
+    const pictures = new Map<ReceiptLine, number[]>()
+    for (let i = 0; i < lines.length; ) {
+      if (!lines[i].medium) {
+        i++
+        continue
+      }
+      const start = i
+      while (i < lines.length && lines[i].medium) i++
+      const group = lines.slice(start, i)
+      pictures.set(group[0], await pictureBody(group, settings.paperWidth))
+      group.slice(1).forEach((l) => pictures.set(l, []))
+    }
+    bytes = encodeReceipt(lines, { copies: settings.copies, cut: settings.cut, pictures })
+  } else if (font === 'sans') {
     bytes = await encodeReceiptImage(lines, { paperWidth: settings.paperWidth, copies: settings.copies, cut: settings.cut })
   } else {
     const logo = lines.some((l) => l.kind === 'logo') ? await logoFor(settings.paperWidth) : null

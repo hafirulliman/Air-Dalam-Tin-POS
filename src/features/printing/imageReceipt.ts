@@ -42,6 +42,23 @@ export async function encodeReceiptImage(
   lines: ReceiptLine[],
   opts: { paperWidth: PaperWidth; copies?: number; cut?: boolean },
 ): Promise<Uint8Array> {
+  const body = await pictureBody(lines, opts.paperWidth)
+  const out: number[] = []
+  const copies = Math.max(1, Math.min(3, opts.copies ?? 1))
+  for (let c = 0; c < copies; c++) {
+    out.push(ESC, 0x40, ...body)
+    if (opts.cut) out.push(GS, 0x56, 66, 3)
+    else out.push(ESC, 0x64, 2)
+  }
+  return new Uint8Array(out)
+}
+
+/**
+ * The lines drawn as one picture, as printer commands (no start or end
+ * commands), so a picture can also sit between lines in the printer's font.
+ */
+export async function pictureBody(lines: ReceiptLine[], paperWidth: PaperWidth): Promise<number[]> {
+  const opts = { paperWidth }
   const width = PRINT_DOTS[opts.paperWidth]
   const base = opts.paperWidth === 58 ? 22 : 24
   const pad = 4
@@ -132,15 +149,7 @@ export async function encodeReceiptImage(
     body.push(GS, 0x76, 0x30, 0, wb & 0xff, wb >> 8, rows & 0xff, rows >> 8)
     for (let y = top; y < r; y++) for (let x = 0; x < wb; x++) body.push(blank ? 0 : bits[y * widthBytes + x])
   }
-
-  const out: number[] = []
-  const copies = Math.max(1, Math.min(3, opts.copies ?? 1))
-  for (let c = 0; c < copies; c++) {
-    out.push(ESC, 0x40, ...body)
-    if (opts.cut) out.push(GS, 0x56, 66, 3)
-    else out.push(ESC, 0x64, 2)
-  }
-  return new Uint8Array(out)
+  return body
 }
 
 async function loadImage(src: string): Promise<HTMLImageElement | null> {

@@ -83,7 +83,7 @@ export function ReceiptPaper({
             return (
               <div
                 key={i}
-                className={cn(l.bold && 'font-bold', l.large && 'text-[1.45em] leading-tight tracking-wide', l.medium && 'text-[1.2em] leading-tight', l.gapAfter && 'pb-1.5', l.kind === 'divider' && 'text-[#9a9a9a]')}
+                className={cn(l.bold && 'font-bold', l.large && 'text-[1.45em] leading-tight tracking-wide', l.medium && 'font-sans text-[1.2em] leading-tight', l.gapAfter && 'pb-1.5', l.kind === 'divider' && 'text-[#9a9a9a]')}
                 style={{ textAlign: l.align ?? 'left' }}
               >
                 {l.text || ' '}

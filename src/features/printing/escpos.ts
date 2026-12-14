@@ -45,7 +45,13 @@ function ascii(text: string): number[] {
 
 export function encodeReceipt(
   lines: ReceiptLine[],
-  opts: { copies?: number; cut?: boolean; logo?: Raster | null } = {},
+  opts: {
+    copies?: number
+    cut?: boolean
+    logo?: Raster | null
+    /** Lines printed as a ready-made picture instead of in the printer's font (empty = part of the picture before it) */
+    pictures?: Map<ReceiptLine, number[]>
+  } = {},
 ): Uint8Array {
   const bytes: number[] = []
   const push = (...b: number[]) => bytes.push(...b)
@@ -54,6 +60,12 @@ export function encodeReceipt(
   for (let c = 0; c < copies; c++) {
     push(ESC, 0x40) // initialise
     for (const line of lines) {
+      const picture = opts.pictures?.get(line)
+      if (picture) {
+        push(ESC, 0x45, 0, GS, 0x21, 0, ESC, 0x4d, 0, ESC, 0x61, 0)
+        for (const b of picture) bytes.push(b)
+        continue
+      }
       if (line.kind === 'logo') {
         if (opts.logo) {
           push(ESC, 0x61, 1)
