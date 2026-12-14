@@ -21,10 +21,19 @@ export function splitColumns(text: string): { indent: number; left: string; righ
   return m ? { indent: m[1].length, left: m[2], right: m[3] } : null
 }
 
-function px(line: ReceiptLine, base: number) {
-  if (line.large) return Math.round(base * 1.8)
-  if (line.tall) return Math.round(base * 1.4)
+/** Font size in dots for a line */
+export function px(line: ReceiptLine, base: number) {
+  if (line.large) return Math.round(base * 1.9)
+  if (line.tall) return Math.round(base * 1.3)
   return base
+}
+
+/** Height of a text line in dots: big lines and drinks get extra room, like a kitchen ticket */
+export function lineHeight(line: ReceiptLine, base: number) {
+  const size = px(line, base)
+  if (line.large) return Math.round(size * 1.7)
+  if (line.tall) return Math.round(size * 1.75)
+  return Math.round(size * 1.3)
 }
 
 export async function encodeReceiptImage(
@@ -42,8 +51,8 @@ export async function encodeReceiptImage(
   const heights = lines.map((l) => {
     if (l.kind === 'logo') return logo ? logoH + 6 : 0
     if (l.kind === 'feed') return Math.round(base * 0.6)
-    if (l.kind === 'divider') return Math.round(base * 1.0)
-    return Math.round(px(l, base) * 1.28)
+    if (l.kind === 'divider') return Math.round(base * 1.1)
+    return lineHeight(l, base)
   })
   const height = heights.reduce((a, b) => a + b, 0) + 4
 
@@ -103,8 +112,9 @@ export async function encodeReceiptImage(
     }
   }
 
-  // Only rows with ink are sent as picture data; white gaps become paper feeds,
-  // and each band stops at its last black dot on the right. Much less data.
+  // Picture bands of up to 96 rows. Each band is cut off after its last black
+  // dot on the right, and white rows are sent 1 byte wide: much less data,
+  // and the paper still moves exactly one row per row (no feed commands).
   const rowEnd = (r: number) => {
     for (let x = widthBytes - 1; x >= 0; x--) if (bits[r * widthBytes + x]) return x + 1
     return 0
@@ -112,21 +122,13 @@ export async function encodeReceiptImage(
   const body: number[] = [ESC, 0x61, 0]
   let r = 0
   while (r < height) {
-    if (!rowEnd(r)) {
-      let n = 0
-      while (r < height && !rowEnd(r) && n < 255) {
-        r++
-        n++
-      }
-      body.push(ESC, 0x4a, n) // feed n dots
-      continue
-    }
     const top = r
-    let wb = 0
-    while (r < height && rowEnd(r) && r - top < 96) wb = Math.max(wb, rowEnd(r++))
+    const blank = !rowEnd(r)
+    let wb = 1
+    while (r < height && !rowEnd(r) === blank && r - top < 96) wb = Math.max(wb, rowEnd(r++))
     const rows = r - top
     body.push(GS, 0x76, 0x30, 0, wb & 0xff, wb >> 8, rows & 0xff, rows >> 8)
-    for (let y = top; y < r; y++) for (let x = 0; x < wb; x++) body.push(bits[y * widthBytes + x])
+    for (let y = top; y < r; y++) for (let x = 0; x < wb; x++) body.push(blank ? 0 : bits[y * widthBytes + x])
   }
 
   const out: number[] = []

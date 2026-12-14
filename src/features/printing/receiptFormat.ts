@@ -162,6 +162,7 @@ export function buildOrderSlip(
   const center = (text: string, extra: Partial<ReceiptLine> = {}) =>
     wrap(text, extra.large ? Math.floor(w / 2) : w).forEach((t) => lines.push({ text: t, align: 'center', ...extra }))
 
+  lines.push({ text: '', kind: 'feed' })
   center(`#${tx.receiptNo}`, { bold: true, large: true })
   if (opts.reprint) center('REPRINT')
   if (tx.status === 'voided') center('*** VOIDED - DO NOT MAKE ***', { bold: true })

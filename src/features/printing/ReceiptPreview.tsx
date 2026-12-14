@@ -1,7 +1,7 @@
 import type { BusinessSettings, PaperWidth, Transaction } from '@/types'
 import { cn } from '@/lib/cn'
 import { buildReceipt, type ReceiptLine } from './receiptFormat'
-import { SANS_STACK, splitColumns } from './imageReceipt'
+import { SANS_STACK, lineHeight, px, splitColumns } from './imageReceipt'
 import { usePrinter } from './printer'
 
 /**
@@ -111,8 +111,8 @@ function SansLines({ lines, paperWidth, label }: { lines: ReceiptLine[]; paperWi
         if (l.kind === 'divider') {
           return <div key={i} className={cn('my-1.5', l.text.startsWith('.') ? 'border-t-2 border-dotted border-[#555]' : 'border-t border-[#555]')} />
         }
-        const size = l.large ? base * 1.8 : l.tall ? base * 1.4 : base
-        const style = { fontSize: size, fontWeight: l.bold || l.large ? 700 : 400 }
+        const size = px(l, base)
+        const style = { fontSize: size, fontWeight: l.bold || l.large ? 700 : 400, lineHeight: `${lineHeight(l, base)}px` }
         const cols = l.align && l.align !== 'left' ? null : splitColumns(l.text)
         if (cols) {
           return (
