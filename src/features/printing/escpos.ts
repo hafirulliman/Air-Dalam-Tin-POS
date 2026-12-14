@@ -65,7 +65,7 @@ export function encodeReceipt(
         continue
       }
       if (line.kind === 'feed') {
-        push(ESC, 0x64, 3) // feed 3 lines
+        push(ESC, 0x64, 1) // feed 1 line
         continue
       }
       push(ESC, 0x61, line.align === 'center' ? 1 : line.align === 'right' ? 2 : 0)
@@ -75,6 +75,7 @@ export function encodeReceipt(
     }
     push(ESC, 0x45, 0, GS, 0x21, 0, ESC, 0x61, 0)
     if (opts.cut) push(GS, 0x56, 66, 3) // feed + partial cut
+    // Just enough paper to tear below the last line (print head to tear edge)
     else push(ESC, 0x64, 2)
   }
   return new Uint8Array(bytes)
