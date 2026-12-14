@@ -43,11 +43,8 @@ export function DrinkCup({ tint, topping, className }: { tint: string; topping?:
       </g>
       {/* cup outline */}
       <path d="M20 30h60l-7.5 82a6 6 0 0 1-6 5.4H33.5a6 6 0 0 1-6-5.4Z" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.5" />
-      {/* label */}
-      <rect x="36" y="76" width="28" height="18" rx="4" fill="#fff" opacity="0.9" />
-      <text x="50" y="88.5" textAnchor="middle" fontSize="9" fontWeight="800" fontStyle="italic" fill="#0c111b" fontFamily="Inter Variable, sans-serif">
-        ADT
-      </text>
+      {/* Air Dalam Tin mascot on the front of the cup */}
+      <image href="/brand/mascot-small.webp" x="36" y="50" width="28" height="57" preserveAspectRatio="xMidYMid meet" />
       {/* dome lid */}
       <path d="M17 30h66" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
       <path d="M22 29c0-10 12-15 28-15s28 5 28 15" fill="#fff" fillOpacity="0.1" stroke="#fff" strokeOpacity="0.4" strokeWidth="1.5" />
