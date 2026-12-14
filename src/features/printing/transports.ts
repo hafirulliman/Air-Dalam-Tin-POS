@@ -134,8 +134,11 @@ export class BluetoothTransport implements PrinterTransport {
 
   private async send(data: Uint8Array) {
     await this.connect()
-    for (let i = 0; i < data.length; i += CHUNK) {
+    for (let i = 0, n = 0; i < data.length; i += CHUNK, n++) {
       await this.writeChunk(new Uint8Array(data.subarray(i, i + CHUNK)))
+      // A short pause every 80 bytes (about 10 KB a second at most): slower
+      // than the printer prints, so its small buffer never overflows
+      if (n % 4 === 3) await sleep(8)
     }
   }
 
@@ -146,7 +149,6 @@ export class BluetoothTransport implements PrinterTransport {
         const ch = this.characteristic!
         if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) {
           await ch.writeValueWithoutResponse(part)
-          await sleep(8) // let the printer's small buffer keep up
         } else {
           await (ch.writeValueWithResponse ? ch.writeValueWithResponse(part) : ch.writeValue(part))
         }

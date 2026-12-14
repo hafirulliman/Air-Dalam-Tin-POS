@@ -209,6 +209,24 @@ export function PrinterSettingsPage() {
                   ]}
                 />
               </div>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-text">Font</div>
+                  <div className="text-xs text-muted">
+                    Sans-serif is easier to read; it is sent as a picture, so it prints a little slower. Printer font is the
+                    printer&rsquo;s own font, fastest.
+                  </div>
+                </div>
+                <Segmented
+                  ariaLabel="Font"
+                  value={settings.font}
+                  onChange={(v) => updatePrinterSettings({ font: v })}
+                  options={[
+                    { value: 'sans', label: 'Sans-serif' },
+                    { value: 'printer', label: 'Printer font' },
+                  ]}
+                />
+              </div>
               <Toggle checked={settings.showLogo} onChange={(v) => updatePrinterSettings({ showLogo: v })} label="Print logo" description="Small logo at the top of each receipt. The logo uses the most power: if the printer switches off while printing, charge it or turn this off." />
               <Toggle
                 checked={settings.autoPrint}

@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react'
 import type { BusinessSettings, PrinterSettings, Transaction } from '@/types'
 import { PRINT_DOTS, encodeReceipt, imageToRaster } from './escpos'
+import { encodeReceiptImage } from './imageReceipt'
 import { buildReceipt, type ReceiptLine } from './receiptFormat'
 import { BluetoothTransport, PreviewTransport, type PrinterTransport } from './transports'
 
@@ -21,6 +22,7 @@ export const DEFAULT_PRINTER: PrinterSettings = {
   showLogo: true,
   copies: 1,
   cut: false,
+  font: 'sans',
 }
 
 export interface PrintJob {
@@ -189,8 +191,13 @@ export async function printReceipt(tx: Transaction, business: BusinessSettings, 
 /** Prints any prepared lines (used by the close-shift report) */
 export async function printLines(lines: ReceiptLine[], title: string, opts: { reprint?: boolean } = {}): Promise<PrintJob> {
   const { settings } = state
-  const logo = lines.some((l) => l.kind === 'logo') ? await logoFor(settings.paperWidth) : null
-  const bytes = encodeReceipt(lines, { copies: settings.copies, cut: settings.cut, logo })
+  let bytes: Uint8Array
+  if (settings.font === 'sans') {
+    bytes = await encodeReceiptImage(lines, { paperWidth: settings.paperWidth, copies: settings.copies, cut: settings.cut })
+  } else {
+    const logo = lines.some((l) => l.kind === 'logo') ? await logoFor(settings.paperWidth) : null
+    bytes = encodeReceipt(lines, { copies: settings.copies, cut: settings.cut, logo })
+  }
 
   let transport: PrinterTransport
   if (settings.mode === 'bluetooth') {

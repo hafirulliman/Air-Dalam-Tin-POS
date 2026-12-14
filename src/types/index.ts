@@ -147,6 +147,8 @@ export interface PrinterSettings {
   copies: number
   /** Cut paper after each receipt (printers without a cutter ignore it) */
   cut: boolean
+  /** sans = receipt printed as a picture in a sans-serif font; printer = the printer's own font (faster) */
+  font: 'sans' | 'printer'
   /** The Bluetooth printer chosen on this device, reconnected automatically */
   btDeviceId?: string
   btName?: string
