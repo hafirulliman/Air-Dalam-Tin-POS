@@ -211,10 +211,9 @@ export function PrinterSettingsPage() {
               </div>
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-text">Font</div>
+                  <div className="text-sm font-medium text-text">Receipt font</div>
                   <div className="text-xs text-muted">
-                    Sans-serif is easier to read; it is sent as a picture, so it prints a little slower. Printer font is the
-                    printer&rsquo;s own font, fastest.
+                    Sans-serif is sent as a picture, so it prints slower. Printer font is the printer&rsquo;s own font: much faster.
                   </div>
                 </div>
                 <Segmented
@@ -227,7 +226,28 @@ export function PrinterSettingsPage() {
                   ]}
                 />
               </div>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-text">Order slip font</div>
+                  <div className="text-xs text-muted">Printer font prints the order slip almost at once.</div>
+                </div>
+                <Segmented
+                  ariaLabel="Order slip font"
+                  value={settings.orderFont ?? 'printer'}
+                  onChange={(v) => updatePrinterSettings({ orderFont: v })}
+                  options={[
+                    { value: 'sans', label: 'Sans-serif' },
+                    { value: 'printer', label: 'Printer font' },
+                  ]}
+                />
+              </div>
               <Toggle checked={settings.showLogo} onChange={(v) => updatePrinterSettings({ showLogo: v })} label="Print logo" description="Small logo at the top of each receipt. The logo uses the most power: if the printer switches off while printing, charge it or turn this off." />
+              <Toggle
+                checked={settings.keepAwake !== false}
+                onChange={(v) => updatePrinterSettings({ keepAwake: v })}
+                label="Keep printer awake"
+                description="Sends a tiny signal every minute (nothing is printed) so the printer does not switch itself off between sales. Uses a little more printer battery."
+              />
               <Toggle
                 checked={settings.autoPrintOrder}
                 onChange={(v) => updatePrinterSettings({ autoPrintOrder: v })}
@@ -293,7 +313,7 @@ export function PrinterSettingsPage() {
           </p>
           <div className="rounded-2xl bg-panel p-4">
             {openJob ? (
-              <ReceiptPaper lines={openJob.lines} paperWidth={settings.paperWidth} label={openJob.receiptNo} />
+              <ReceiptPaper lines={openJob.lines} paperWidth={settings.paperWidth} label={openJob.receiptNo} font={openJob.font} />
             ) : (
               <ReceiptPreview tx={sample} business={business} paperWidth={settings.paperWidth} showLogo={settings.showLogo} />
             )}

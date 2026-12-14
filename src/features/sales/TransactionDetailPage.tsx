@@ -15,9 +15,8 @@ import { LoadError, LoadingLine } from '@/components/domain/DataNotices'
 import { useTransaction } from '@/data/useTransactions'
 import { voidSale } from '@/data/api'
 import { errorMessage } from '@/lib/supabase'
-import { printLines, printReceipt, usePrinter, type PrintJob } from '@/features/printing/printer'
+import { printOrderSlip, printReceipt, usePrinter, type PrintJob } from '@/features/printing/printer'
 import { ReceiptPaper } from '@/features/printing/ReceiptPreview'
-import { buildOrderSlip } from '@/features/printing/receiptFormat'
 import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
@@ -88,9 +87,7 @@ export function TransactionDetailPage() {
       const job =
         kind === 'receipt'
           ? await printReceipt(tx, business, { reprint: true })
-          : await printLines(buildOrderSlip(tx, business, { paperWidth: printer.paperWidth, reprint: true }), `Order ${tx.receiptNo}`, {
-              reprint: true,
-            })
+          : await printOrderSlip(tx, business, { reprint: true })
       if (printer.mode === 'preview') setTestSlip(job)
       else toast({ tone: 'success', title: kind === 'receipt' ? 'Receipt sent to printer' : 'Order slip sent to printer' })
     } catch (e) {
@@ -283,7 +280,7 @@ export function TransactionDetailPage() {
             </Button>
           }
         >
-          {testSlip && <ReceiptPaper lines={testSlip.lines} paperWidth={printer.paperWidth} label={testSlip.receiptNo} />}
+          {testSlip && <ReceiptPaper lines={testSlip.lines} paperWidth={printer.paperWidth} label={testSlip.receiptNo} font={testSlip.font} />}
         </Modal>
         <RefundDialog key={refundKey} tx={tx} open={refundOpen} onClose={() => setRefundOpen(false)} onDone={reload} />
         <ConfirmDialog

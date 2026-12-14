@@ -33,14 +33,17 @@ export function ReceiptPaper({
   paperWidth,
   label,
   className,
+  font,
 }: {
   lines: ReceiptLine[]
   paperWidth: PaperWidth
   label: string
   className?: string
+  /** Defaults to the receipt font setting */
+  font?: 'sans' | 'printer'
 }) {
   const { settings } = usePrinter()
-  const sans = settings.font === 'sans'
+  const sans = (font ?? settings.font) === 'sans'
   return (
     <div className={cn('mx-auto w-fit max-w-full overflow-x-auto', className)}>
       <div

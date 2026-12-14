@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react'
 import type { BusinessSettings, PrinterSettings, Transaction } from '@/types'
 import { PRINT_DOTS, encodeReceipt, imageToRaster } from './escpos'
 import { encodeReceiptImage } from './imageReceipt'
-import { buildReceipt, type ReceiptLine } from './receiptFormat'
+import { buildOrderSlip, buildReceipt, type ReceiptLine } from './receiptFormat'
 import { BluetoothTransport, PreviewTransport, type PrinterTransport } from './transports'
 
 /** Bluetooth link to the saved printer */
@@ -24,6 +24,8 @@ export const DEFAULT_PRINTER: PrinterSettings = {
   copies: 1,
   cut: false,
   font: 'sans',
+  orderFont: 'printer',
+  keepAwake: true,
 }
 
 export interface PrintJob {
@@ -38,6 +40,7 @@ export interface PrintJob {
   /** Exactly what was sent, for the on-screen viewer */
   lines: ReceiptLine[]
   reprint: boolean
+  font: 'sans' | 'printer'
 }
 
 interface PrinterState {
@@ -145,9 +148,37 @@ async function connectSaved(): Promise<boolean> {
   }
 }
 
+/**
+ * Many small printers switch themselves off after a few idle minutes. A
+ * harmless command every minute ("select printer", prints nothing) keeps them
+ * awake while the app is open, so the link does not drop between sales.
+ */
+const KEEP_AWAKE_MS = 60_000
+const KEEP_AWAKE_BYTES = new Uint8Array([0x1b, 0x3d, 0x01])
+
+function keepAwake() {
+  const { settings, transport, busy } = state
+  if (settings.mode !== 'bluetooth' || settings.keepAwake === false || busy) return
+  if (!transport?.isConnected()) return
+  transport.write(KEEP_AWAKE_BYTES).catch(() => {
+    // A dropped link is picked up by the disconnect handler
+  })
+}
+
+/**
+ * One tap from the POS screen. Reconnects without the picker when Chrome
+ * allows it; otherwise opens the picker. Call from a button tap.
+ */
+export async function reconnectPrinter(): Promise<string> {
+  const { settings } = state
+  if (settings.btDeviceId && state.link !== 'needs-tap' && (await connectSaved())) return settings.btName ?? 'printer'
+  return pairBluetoothPrinter()
+}
+
 /** Start-up: reconnect the saved printer, and again whenever the app is reopened */
 export function startPrinterAutoConnect() {
   void connectSaved()
+  setInterval(keepAwake, KEEP_AWAKE_MS)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.link !== 'connected') void connectSaved()
   })
@@ -189,11 +220,23 @@ export async function printReceipt(tx: Transaction, business: BusinessSettings, 
   return printLines(lines, tx.receiptNo, { reprint: opts.reprint })
 }
 
-/** Prints any prepared lines (used by the close-shift report) */
-export async function printLines(lines: ReceiptLine[], title: string, opts: { reprint?: boolean } = {}): Promise<PrintJob> {
+/** Order slip (drinks to make). Uses its own font setting: printer font is the fastest. */
+export async function printOrderSlip(tx: Transaction, business: BusinessSettings, opts: { reprint?: boolean } = {}): Promise<PrintJob> {
   const { settings } = state
+  const lines = buildOrderSlip(tx, business, { paperWidth: settings.paperWidth, reprint: opts.reprint })
+  return printLines(lines, `Order ${tx.receiptNo}`, { reprint: opts.reprint, font: settings.orderFont ?? 'printer' })
+}
+
+/** Prints any prepared lines (used by the close-shift report) */
+export async function printLines(
+  lines: ReceiptLine[],
+  title: string,
+  opts: { reprint?: boolean; font?: 'sans' | 'printer' } = {},
+): Promise<PrintJob> {
+  const { settings } = state
+  const font = opts.font ?? settings.font
   let bytes: Uint8Array
-  if (settings.font === 'sans') {
+  if (font === 'sans') {
     bytes = await encodeReceiptImage(lines, { paperWidth: settings.paperWidth, copies: settings.copies, cut: settings.cut })
   } else {
     const logo = lines.some((l) => l.kind === 'logo') ? await logoFor(settings.paperWidth) : null
@@ -224,6 +267,7 @@ export async function printLines(lines: ReceiptLine[], title: string, opts: { re
     ok: true,
     lines,
     reprint: !!opts.reprint,
+    font,
   }
   set({ busy: true })
   try {

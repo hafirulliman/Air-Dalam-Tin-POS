@@ -14,6 +14,7 @@ import { useCurrentShift } from '@/store/shift'
 import { CloseShiftDialog } from '@/features/shifts/CloseShiftDialog'
 import { OpenShiftPanel } from '@/features/shifts/OpenShiftPanel'
 import { ShiftBar } from '@/features/shifts/ShiftBar'
+import { PrinterStatusBar } from '@/features/printing/PrinterStatusBar'
 import { CartPanel } from './CartPanel'
 import { CheckoutDialog } from './CheckoutDialog'
 import { DiscountDialog } from './DiscountDialog'
@@ -128,6 +129,7 @@ export function PosPage() {
               <CloudOff className="size-4 shrink-0" /> Selling offline without a shift. Open a shift as soon as the internet is back.
             </div>
           )}
+          <PrinterStatusBar />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <ChipTabs
               ariaLabel="Categories"

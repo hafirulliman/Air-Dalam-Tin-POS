@@ -152,6 +152,10 @@ export interface PrinterSettings {
   cut: boolean
   /** sans = receipt printed as a picture in a sans-serif font; printer = the printer's own font (faster) */
   font: 'sans' | 'printer'
+  /** Font for order slips. Printer font sends about 20 times less data, so it prints almost at once. */
+  orderFont?: 'sans' | 'printer'
+  /** Send a tiny harmless command every minute so the printer does not switch itself off */
+  keepAwake?: boolean
   /** The Bluetooth printer chosen on this device, reconnected automatically */
   btDeviceId?: string
   btName?: string

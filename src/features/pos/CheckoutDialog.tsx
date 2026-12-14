@@ -14,8 +14,7 @@ import { PAYMENT_LABELS, PAYMENT_ORDER, formatRM, formatTime, parseRM } from '@/
 import { useCart } from '@/store/cart'
 import { newId, useAppData } from '@/store/dataStore'
 import { useTrainingMode } from '@/store/mode'
-import { printLines, printReceipt, usePrinter } from '@/features/printing/printer'
-import { buildOrderSlip } from '@/features/printing/receiptFormat'
+import { printOrderSlip, printReceipt, usePrinter } from '@/features/printing/printer'
 import { SaleError, completeSale } from './saleService'
 import { useCurrentUser } from '@/store/session'
 import { loadShift } from '@/store/shift'
@@ -68,7 +67,7 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
   /** Order slip: drinks to make, no prices. Also for offline sales (temporary number). */
   const printOrder = async (tx: Transaction) => {
     try {
-      await printLines(buildOrderSlip(tx, business, { paperWidth: printer.paperWidth }), `Order ${tx.receiptNo}`)
+      await printOrderSlip(tx, business)
       if (printer.mode === 'preview') toast({ tone: 'info', title: 'Test print only', description: 'No printer is used in test mode. The order slip is in Printer Settings.' })
     } catch (e) {
       toast({ tone: 'error', title: 'Order slip not printed', description: e instanceof Error ? e.message : 'Printing failed.' })
