@@ -10,7 +10,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="safe-bottom shrink-0 border-t border-line bg-panel/95 backdrop-blur md:hidden"
+      className="safe-bottom shrink-0 border-t border-line bg-panel md:hidden"
     >
       <div className="mx-auto flex max-w-lg">
         {items.map(({ to, label, icon: Icon }) => (

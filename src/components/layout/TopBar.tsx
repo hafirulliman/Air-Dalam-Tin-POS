@@ -56,7 +56,7 @@ export function TopBar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const mode = !isOwner ? 'Cashier Mode' : inPos ? 'Cashier Mode' : 'Owner Mode'
 
   return (
-    <header className="safe-top shrink-0 border-b border-line bg-canvas/80 backdrop-blur">
+    <header className="safe-top shrink-0 border-b border-line bg-canvas">
       <div className="flex h-14 items-center gap-2 px-3 sm:px-4 md:h-[72px] md:px-6">
         {/* Phone: back button or logo mark */}
         {back && user.role === 'owner' ? (
