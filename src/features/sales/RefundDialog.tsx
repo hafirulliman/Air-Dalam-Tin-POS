@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Eye, Minus, Plus, Printer } from 'lucide-react'
+import { CheckCircle2, Minus, Plus, Printer } from 'lucide-react'
 import type { Refund, RefundMethod, Transaction } from '@/types'
 import { PAYMENT_ICONS } from '@/components/domain/payment'
 import { Button } from '@/components/ui/Button'
@@ -145,11 +145,8 @@ export function RefundDialog({ tx, open, onClose, onDone }: { tx: Transaction; o
             </div>
           )}
           <p className="text-center text-xs text-muted">Need a refund slip? Tap Print. Otherwise just tap Done.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" icon={<Eye className="size-4" />} onClick={() => setShowSlip((v) => !v)}>
-              {showSlip ? 'Hide slip' : 'View slip'}
-            </Button>
-            <Button
+          <Button
+              block
               variant="secondary"
               icon={<Printer className="size-4" />}
               loading={printing}
@@ -160,7 +157,6 @@ export function RefundDialog({ tx, open, onClose, onDone }: { tx: Transaction; o
             >
               {printer.mode === 'preview' ? 'Test print' : 'Print slip'}
             </Button>
-          </div>
           <Button block size="lg" onClick={onClose}>
             Done
           </Button>
