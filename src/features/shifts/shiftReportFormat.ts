@@ -94,16 +94,6 @@ export function buildShiftReport(
     divider()
   }
 
-  if (report.movements.length) {
-    heading('PAY IN / PAY OUT')
-    for (const m of report.movements) {
-      const time = new Date(m.createdAt).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
-      row(`${time} ${m.type === 'pay_in' ? 'In ' : 'Out'}`, `${m.type === 'pay_in' ? '+' : '-'}${money(m.amount)}`)
-      if (m.comment) wrap(m.comment, w - 2).forEach((t) => lines.push({ text: `  ${t}` }))
-    }
-    divider()
-  }
-
   if (sales.lateUploads > 0) {
     center(`Includes ${sales.lateUploads} offline sale(s) uploaded after closing`)
     divider()
