@@ -51,7 +51,7 @@ export function CartPanel({
         ) : (
           <ul className="space-y-2 pb-2">
             {totals.lines.map((l) => (
-              <li key={l.productId} className="flex animate-fade-in items-center gap-3 rounded-2xl border border-line bg-raised/50 p-2.5">
+              <li key={l.productId} className="flex items-center gap-3 rounded-2xl border border-line bg-[#151d2d] p-2.5">
                 <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-panel">
                   <ProductImage product={l.product} className="h-11 w-auto" />
                 </div>
@@ -67,7 +67,7 @@ export function CartPanel({
                         type="button"
                         aria-label={l.quantity === 1 ? `Remove ${l.product.name}` : `Decrease ${l.product.name}`}
                         onClick={() => cart.setQuantity(l.productId, l.quantity - 1)}
-                        className="flex size-8 items-center justify-center rounded-lg border border-line bg-panel text-muted hover:text-text active:scale-95"
+                        className="flex size-8 items-center justify-center rounded-lg border border-line bg-panel text-muted hover:text-text"
                       >
                         {l.quantity === 1 ? <X className="size-4" /> : <Minus className="size-4" />}
                       </button>
@@ -78,7 +78,7 @@ export function CartPanel({
                         type="button"
                         aria-label={`Increase ${l.product.name}`}
                         onClick={() => onIncrease(l.productId)}
-                        className="flex size-8 items-center justify-center rounded-lg bg-brand/15 text-brand-ink hover:bg-brand/25 active:scale-95"
+                        className="flex size-8 items-center justify-center rounded-lg bg-brand/15 text-brand-ink hover:bg-brand/25"
                       >
                         <Plus className="size-4" />
                       </button>

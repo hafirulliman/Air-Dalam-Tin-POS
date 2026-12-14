@@ -25,12 +25,12 @@ export const ProductCard = memo(function ProductCard({
         // No transforms or blur here: they made some Android tablets draw garbage behind the cards
         'card relative flex flex-col items-center px-2 pt-4 pb-3 text-center transition-[border-color,background-color] duration-150',
         'hover:border-brand/50 hover:bg-raised active:border-brand active:bg-hover',
-        inCart > 0 && 'border-brand/60 bg-brand/[0.06]',
+        inCart > 0 && 'border-brand/60 bg-[#121c30]',
         soldOut && 'opacity-50 hover:border-line hover:bg-card',
       )}
     >
       {inCart > 0 && (
-        <span className="absolute top-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-white tabular shadow-[0_4px_12px_-4px] shadow-brand">
+        <span className="absolute top-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-white tabular">
           {inCart}
         </span>
       )}

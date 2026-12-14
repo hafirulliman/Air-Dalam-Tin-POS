@@ -6,12 +6,12 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'outli
 type Size = 'sm' | 'md' | 'lg' | 'xl'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover shadow-[0_8px_24px_-10px] shadow-brand/70',
+  primary: 'bg-brand text-white hover:bg-brand-hover',
   secondary: 'bg-raised text-text hover:bg-hover border border-line',
   outline: 'border border-line-strong text-text hover:bg-raised',
   ghost: 'text-muted hover:text-text hover:bg-raised',
   danger: 'bg-danger/12 text-danger-ink hover:bg-danger/20 border border-danger/25',
-  success: 'bg-success text-white hover:brightness-110 shadow-[0_8px_24px_-10px] shadow-success/70',
+  success: 'bg-success text-white hover:bg-success/90',
 }
 
 const sizes: Record<Size, string> = {

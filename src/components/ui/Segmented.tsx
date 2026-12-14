@@ -38,7 +38,7 @@ export function ChipTabs<T extends string>({
               'inline-flex shrink-0 items-center gap-1.5 rounded-xl border font-semibold whitespace-nowrap transition-colors duration-150 [&_svg]:size-4',
               size === 'md' ? 'h-10 px-4 text-sm' : 'h-8 px-3 text-xs',
               active
-                ? 'border-brand bg-brand text-white shadow-[0_6px_18px_-8px] shadow-brand/80'
+                ? 'border-brand bg-brand text-white'
                 : 'border-line bg-card text-muted hover:border-line-strong hover:text-text',
             )}
           >

@@ -40,7 +40,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
                 'h-14 flex-col justify-center gap-1 text-[11px]',
                 wide && 'xl:h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-4 xl:text-sm',
                 isActive
-                  ? 'bg-brand text-white shadow-[0_10px_28px_-12px] shadow-brand'
+                  ? 'bg-brand text-white'
                   : 'text-muted hover:bg-raised hover:text-text',
               )
             }

@@ -160,7 +160,7 @@ export function PosPage() {
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="pointer-events-auto mx-auto flex h-16 w-full max-w-xl items-center gap-3 rounded-2xl bg-brand px-4 text-left text-white shadow-[0_18px_40px_-12px] shadow-brand/80 transition-transform active:scale-[0.99]"
+          className="pointer-events-auto mx-auto flex h-16 w-full max-w-xl items-center gap-3 rounded-2xl bg-brand px-4 text-left text-white active:bg-brand-hover"
         >
           <span className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-white/20 px-2 text-sm font-bold tabular">
             {totals.itemCount}

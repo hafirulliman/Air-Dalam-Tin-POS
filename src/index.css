@@ -47,7 +47,8 @@
 
   --radius-card: 1.125rem;
 
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  /* No soft outer shadow: blurred shadows between cards glitched on some Android tablets */
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
   --shadow-pop: 0 24px 60px -20px rgb(0 0 0 / 0.8);
 
   --animate-fade-in: fade-in 160ms ease-out;
