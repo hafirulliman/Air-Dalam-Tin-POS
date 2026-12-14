@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
 import { cn } from '@/lib/cn'
+import { pinViewport } from '@/lib/pinViewport'
 import { BottomNav } from './BottomNav'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -14,6 +15,8 @@ export function AppShell() {
       localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1')
       return !c
     })
+
+  useEffect(() => pinViewport(), [])
 
   // fixed inset-0: always exactly the visible screen, even when Android hides or shows its bars
   return (

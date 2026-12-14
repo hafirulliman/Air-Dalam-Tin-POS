@@ -139,6 +139,12 @@
  *   (Taps stay instant, so tapping a drink twice quickly still adds two.)
  * Pinch gestures on iPhone are also blocked in src/lib/noZoom.ts.
  */
+/* While the app frame shows (see src/lib/pinViewport.ts) the page itself cannot scroll */
+html.app-locked,
+html.app-locked body {
+  height: 100%;
+  overflow: hidden;
+}
 html {
   touch-action: pan-x pan-y;
   /* the page itself never scrolls or bounces; only the app's own panels do */
