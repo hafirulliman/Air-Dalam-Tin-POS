@@ -1,65 +1,210 @@
 import { useId } from 'react'
 import type { Product } from '@/types'
 import { cn } from '@/lib/cn'
+import { useAppData } from '@/store/dataStore'
+
+/** How the drink inside the can looks */
+export type DrinkStyle = 'milky' | 'yogurt' | 'sparkle' | 'cloud' | 'plain'
 
 /**
- * Illustrated takeaway cup tinted with the drink's colour.
- * Used whenever a product has no uploaded photo, so the catalogue always
- * looks consistent.
+ * Colour of each flavour, found in the drink's name. When a name has two
+ * flavours (e.g. "Choco Berry"), the first word is the main colour.
  */
-export function DrinkCup({ tint, topping, className }: { tint: string; topping?: string; className?: string }) {
+const FLAVOURS: [RegExp, string][] = [
+  [/rootbeer|root beer/i, '#6b3420'],
+  [/cookie/i, '#a8774e'],
+  [/choco/i, '#7b4a2d'],
+  [/strawberr/i, '#f2557f'],
+  [/blueberr/i, '#5563d6'],
+  [/berry|raspberr/i, '#c22a63'],
+  [/mango/i, '#f7a520'],
+  [/peach/i, '#fb9a6e'],
+  [/lychee|laici/i, '#f4b9c8'],
+  [/lemon|lime/i, '#f2d43a'],
+  [/mint/i, '#43c59e'],
+  [/matcha|green tea/i, '#7fae45'],
+  [/grape|anggur/i, '#8a4fc4'],
+  [/orange|oren/i, '#f7891f'],
+  [/watermelon|tembikai/i, '#f2536a'],
+  [/banana|pisang/i, '#f3dc6b'],
+  [/caramel|karamel/i, '#c98a3d'],
+  [/coffee|kopi/i, '#6f4a33'],
+  [/vanilla/i, '#f1e3b5'],
+]
+
+/** Up to two flavour colours found in the name (main first) */
+export function flavourColours(name: string): string[] {
+  const found: { at: number; colour: string }[] = []
+  for (const [re, colour] of FLAVOURS) {
+    const m = re.exec(name)
+    if (m && !found.some((f) => f.colour === colour)) found.push({ at: m.index, colour })
+  }
+  return found
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 2)
+    .map((f) => f.colour)
+}
+
+/** Style from the category (or from the name when there is no category) */
+export function drinkStyle(categoryName: string | undefined, name: string): DrinkStyle {
+  const s = categoryName ?? name
+  if (/milk/i.test(s)) return 'milky'
+  if (/yog/i.test(s)) return 'yogurt'
+  if (/sparkl|soda|fizz/i.test(s)) return 'sparkle'
+  if (/cloud|float|foam/i.test(s)) return 'cloud'
+  return 'plain'
+}
+
+/** Mixes a hex colour with white (amount 0..1) */
+function lighten(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16)
+  if (Number.isNaN(n)) return hex
+  const mix = (c: number) => Math.round(c + (255 - c) * amount)
+  const r = mix((n >> 16) & 255)
+  const g = mix((n >> 8) & 255)
+  const b = mix(n & 255)
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+}
+
+const BODY = 'M27 16h46v95a7 7 0 0 1-7 7H34a7 7 0 0 1-7-7Z'
+const MILK = '#f8f1e6'
+
+/**
+ * The Air Dalam Tin 500ml clear can with the mascot in the middle.
+ * Used whenever a product has no uploaded photo.
+ */
+export function DrinkCup({
+  colours,
+  style,
+  topping,
+  className,
+}: {
+  /** Main flavour colour, then an optional second one */
+  colours: string[]
+  style: DrinkStyle
+  topping?: string
+  className?: string
+}) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const liquid = `liq${uid}`
-  const glass = `gl${uid}`
   const clip = `cl${uid}`
+  const glass = `gl${uid}`
+  const metal = `mt${uid}`
+  const main = colours[0]
+  const second = colours[1] ?? main
+
+  let liquid
+  if (style === 'milky') {
+    // Milk with long flavour streaks running down the can
+    liquid = (
+      <>
+        <rect x="20" y="14" width="60" height="108" fill={MILK} />
+        <g fill="none" strokeLinecap="round">
+          <path d="M29 20c5 14-3 22 2 36s-4 24 1 40 0 14 1 20" stroke={main} strokeWidth="5" opacity=".85" />
+          <path d="M41 20c-4 12 5 22 0 34s5 22-1 34 4 18 1 30" stroke={second} strokeWidth="3" opacity=".75" />
+          <path d="M55 20c4 16-4 24 1 38s-5 20 0 34 2 16-1 26" stroke={main} strokeWidth="4.5" opacity=".8" />
+          <path d="M68 20c-3 14 5 24 0 36s4 22-1 36 2 16 0 26" stroke={second} strokeWidth="3.5" opacity=".75" />
+          <path d="M26 40c7 5 12-6 20 0s12 4 18-2 8 2 10 4" stroke={main} strokeWidth="2.6" opacity=".6" />
+          <path d="M26 78c8-4 10 7 18 2s12-6 18 0 10 2 12-2" stroke={second} strokeWidth="2.4" opacity=".6" />
+        </g>
+      </>
+    )
+  } else if (style === 'yogurt') {
+    // Pastel yogurt in soft white layers, with fruit bits
+    liquid = (
+      <>
+        <rect x="20" y="14" width="60" height="108" fill={lighten(main, 0.5)} />
+        <path d="M20 36c10-6 18 6 30 0s20 4 30-2v14c-10 6-20-4-30 2s-20-6-30 0Z" fill="#fff" opacity=".7" />
+        <path d="M20 64c12 6 18-6 30 0s20-6 30 0v12c-10-6-20 6-30 0s-18 6-30 0Z" fill="#fff" opacity=".6" />
+        <path d="M20 90c10-5 20 5 30 0s20 4 30-1v8c-10 5-20-4-30 1s-20-5-30 0Z" fill="#fff" opacity=".5" />
+        <g fill={second}>
+          <circle cx="33" cy="28" r="2.6" />
+          <circle cx="63" cy="31" r="2.2" />
+          <circle cx="35" cy="58" r="2.4" />
+          <circle cx="66" cy="58" r="2.8" />
+          <circle cx="32" cy="84" r="2.2" />
+          <circle cx="67" cy="86" r="2.6" />
+          <circle cx="48" cy="101" r="2" />
+        </g>
+      </>
+    )
+  } else {
+    liquid = (
+      <>
+        <rect x="20" y="14" width="60" height="108" fill={main} />
+        <rect x="33" y="24" width="10" height="9" rx="2" fill="#fff" opacity=".22" transform="rotate(-12 38 28)" />
+        <rect x="55" y="28" width="9" height="9" rx="2" fill="#fff" opacity=".18" transform="rotate(14 59 32)" />
+        {style === 'sparkle' && (
+          <g fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1">
+            <circle cx="33" cy="98" r="1.6" />
+            <circle cx="35" cy="88" r="1.1" />
+            <circle cx="66" cy="96" r="1.8" />
+            <circle cx="64" cy="84" r="1.2" />
+            <circle cx="68" cy="50" r="1.3" />
+            <circle cx="31" cy="54" r="1.4" />
+          </g>
+        )}
+        {style === 'cloud' && <path d="M20 14h60v12c-6 4-10-2-16 2s-10-3-16 1-10-3-16 1-8-2-12 0Z" fill={topping ?? MILK} />}
+      </>
+    )
+  }
+
   return (
     <svg viewBox="0 0 100 124" className={className} aria-hidden>
       <defs>
-        <linearGradient id={liquid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={tint} stopOpacity="0.95" />
-          <stop offset="1" stopColor={tint} stopOpacity="0.75" />
-        </linearGradient>
-        <linearGradient id={glass} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
-          <stop offset="0.25" stopColor="#fff" stopOpacity="0.06" />
-          <stop offset="0.8" stopColor="#fff" stopOpacity="0.02" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0.16" />
-        </linearGradient>
         <clipPath id={clip}>
-          <path d="M20 30h60l-7.5 82a6 6 0 0 1-6 5.4H33.5a6 6 0 0 1-6-5.4Z" />
+          <path d={BODY} />
         </clipPath>
+        <linearGradient id={glass} x1="0" x2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".35" />
+          <stop offset=".2" stopColor="#fff" stopOpacity=".05" />
+          <stop offset=".85" stopColor="#fff" stopOpacity=".03" />
+          <stop offset="1" stopColor="#fff" stopOpacity=".22" />
+        </linearGradient>
+        <linearGradient id={metal} x1="0" x2="1">
+          <stop offset="0" stopColor="#8c94a3" />
+          <stop offset=".35" stopColor="#eef1f5" />
+          <stop offset=".7" stopColor="#b9c0cc" />
+          <stop offset="1" stopColor="#7d8594" />
+        </linearGradient>
       </defs>
-      <ellipse cx="50" cy="119" rx="24" ry="3.5" fill="#000" opacity="0.35" />
+      <ellipse cx="50" cy="120" rx="26" ry="3" fill="#000" opacity=".35" />
       <g clipPath={`url(#${clip})`}>
-        <rect x="10" y="44" width="80" height="80" fill={`url(#${liquid})`} />
-        {/* ice cubes */}
-        <rect x="31" y="50" width="14" height="13" rx="3" fill="#fff" opacity="0.22" transform="rotate(-12 38 56)" />
-        <rect x="52" y="55" width="13" height="12" rx="3" fill="#fff" opacity="0.18" transform="rotate(14 58 61)" />
-        <rect x="40" y="70" width="12" height="11" rx="3" fill="#fff" opacity="0.14" transform="rotate(6 46 75)" />
-        {/* darker bottom for depth */}
-        <rect x="10" y="96" width="80" height="30" fill="#000" opacity="0.12" />
-        {topping && <path d="M10 44c8-7 14 3 22-3s14 4 22-2 16 3 26-2v12H10Z" fill={topping} />}
-        <rect x="10" y="24" width="80" height="100" fill={`url(#${glass})`} />
+        {liquid}
+        {/* syrup settled at the bottom */}
+        <rect x="20" y="105" width="60" height="16" fill={main} />
+        <rect x="20" y="105" width="60" height="16" fill="#000" opacity=".2" />
+        <rect x="20" y="10" width="60" height="110" fill={`url(#${glass})`} />
       </g>
-      {/* cup outline */}
-      <path d="M20 30h60l-7.5 82a6 6 0 0 1-6 5.4H33.5a6 6 0 0 1-6-5.4Z" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.5" />
-      {/* Air Dalam Tin mascot on the front of the cup */}
-      <image href="/brand/mascot-small.webp" x="36" y="50" width="28" height="57" preserveAspectRatio="xMidYMid meet" />
-      {/* dome lid */}
-      <path d="M17 30h66" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
-      <path d="M22 29c0-10 12-15 28-15s28 5 28 15" fill="#fff" fillOpacity="0.1" stroke="#fff" strokeOpacity="0.4" strokeWidth="1.5" />
-      {/* straw */}
-      <path d="M56 15 63 1" stroke="#fff" strokeOpacity="0.55" strokeWidth="4" strokeLinecap="round" />
-      {/* highlight */}
-      <path d="M25 36 31 106" stroke="#fff" strokeOpacity="0.35" strokeWidth="2.5" strokeLinecap="round" />
+      <path d={BODY} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.2" />
+      <rect x="30.5" y="22" width="2.4" height="84" rx="1.2" fill="#fff" opacity=".45" />
+      {/* Air Dalam Tin mascot, centred between the lid and the bottom */}
+      <image href="/brand/mascot-small.webp" x="38.5" y="44" width="23" height="46" preserveAspectRatio="xMidYMid meet" />
+      {/* aluminium lid */}
+      <rect x="26" y="7" width="48" height="10" rx="3.5" fill={`url(#${metal})`} stroke="#5c6472" strokeWidth=".6" />
+      <rect x="26" y="12" width="48" height="1" fill="#5c6472" opacity=".5" />
     </svg>
   )
 }
 
-/** Product photo if uploaded, otherwise the drink illustration */
-export function ProductImage({ product, className }: { product: Pick<Product, 'name' | 'tint' | 'topping' | 'imageUrl'>; className?: string }) {
+/** Product photo if uploaded, otherwise the can in the flavour's colours */
+export function ProductImage({
+  product,
+  className,
+}: {
+  product: Pick<Product, 'name' | 'tint' | 'topping' | 'imageUrl'> & { categoryId?: string }
+  className?: string
+}) {
+  const categoryName = useAppData((s) => s.categories.find((c) => c.id === product.categoryId)?.name)
   if (product.imageUrl) {
     return <img src={product.imageUrl} alt="" className={cn('object-cover', className)} loading="lazy" />
   }
-  return <DrinkCup tint={product.tint} topping={product.topping} className={className} />
+  const found = flavourColours(product.name)
+  return (
+    <DrinkCup
+      colours={found.length ? found : [product.tint]}
+      style={drinkStyle(categoryName, product.name)}
+      topping={product.topping}
+      className={className}
+    />
+  )
 }

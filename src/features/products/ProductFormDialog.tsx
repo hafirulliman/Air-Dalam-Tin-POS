@@ -209,7 +209,7 @@ export function ProductFormDialog({
         <div className="flex flex-col items-center gap-3">
           <div className="flex aspect-square w-40 items-center justify-center overflow-hidden rounded-2xl border border-line bg-panel">
             <ProductImage
-              product={{ name: form.name, tint: form.tint, topping: product?.topping, imageUrl: form.imageUrl }}
+              product={{ name: form.name, categoryId: form.categoryId, tint: form.tint, topping: product?.topping, imageUrl: form.imageUrl }}
               className={form.imageUrl ? 'size-full' : 'h-32 w-auto'}
             />
           </div>
@@ -253,7 +253,7 @@ export function ProductFormDialog({
           </div>
 
           {!form.imageUrl && (
-            <Field label="Illustration colour" hint="Used for the drink picture when there is no photo.">
+            <Field label="Illustration colour" hint="The picture takes its colour from the flavour in the name (e.g. Strawberry, Mango). This colour is used only when the name has no known flavour.">
               <div className="flex flex-wrap gap-2">
                 {TINTS.map((t) => (
                   <button
