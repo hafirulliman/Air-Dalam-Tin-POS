@@ -120,7 +120,7 @@ export function PosPage() {
     <>
     <div className="flex h-full min-h-0">
       {/* Catalogue */}
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-w-0 flex-1 flex-col bg-canvas">
         <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
           {shift.shift ? (
             <ShiftBar shift={shift.shift} fromCache={shift.fromCache} onClose={() => shift.shift && setClosing({ shift: shift.shift, key: Date.now() })} />
@@ -141,7 +141,8 @@ export function PosPage() {
             <SearchInput value={query} onChange={setQuery} placeholder="Search drinks" className="shrink-0 sm:w-48 xl:w-56" />
           </div>
         </div>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-28 sm:px-6 lg:pb-6">
+        {/* Solid background: a see-through scroll area showed garbage lines between cards on some Android tablets */}
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-4 pb-28 sm:px-6 lg:pb-6">
           {shown.length === 0 ? (
             <EmptyState icon={<SearchX />} title="No drinks found" description="Try another category or search word." />
           ) : (

@@ -22,8 +22,8 @@ export const ProductCard = memo(function ProductCard({
       onClick={() => onAdd(product)}
       aria-label={`Add ${product.name}, ${formatRM(product.price)}${inCart ? `, ${inCart} in order` : ''}`}
       className={cn(
-        // No transforms or blur here: they made some Android tablets draw garbage behind the cards
-        'card relative flex flex-col items-center px-2 pt-4 pb-3 text-center transition-[border-color,background-color] duration-150',
+        // No transforms, blur or colour animation here: they made some Android tablets draw garbage behind the cards
+        'card relative flex flex-col items-center px-2 pt-4 pb-3 text-center',
         'hover:border-brand/50 hover:bg-raised active:border-brand active:bg-hover',
         inCart > 0 && 'border-brand/60 bg-[#121c30]',
         soldOut && 'opacity-50 hover:border-line hover:bg-card',

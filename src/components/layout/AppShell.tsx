@@ -20,7 +20,7 @@ export function AppShell() {
       <Sidebar collapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onToggleSidebar={toggle} />
-        <main className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto">
+        <main className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto bg-canvas">
           <Outlet />
         </main>
         <BottomNav />
