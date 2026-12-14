@@ -39,7 +39,13 @@ export function PrinterStatusBar({ className }: { className?: string }) {
         <div className="truncate text-sm font-semibold text-text">
           {connecting ? `Connecting to ${name}…` : settings.btDeviceId ? `Printer not connected: ${name}` : 'No printer chosen'}
         </div>
-        <div className="truncate text-xs text-muted">Turn the printer on, then tap Reconnect.</div>
+        <div className="truncate text-xs text-muted">
+          {!settings.btDeviceId
+            ? 'Turn the printer on, then tap Connect.'
+            : link === 'needs-tap'
+              ? 'Chrome needs one tap after the app reopens. Tap Reconnect.'
+              : 'Turn the printer on. It connects by itself in a few seconds.'}
+        </div>
       </div>
       <Button size="sm" variant="outline" onClick={tap} disabled={busy}>
         {settings.btDeviceId ? 'Reconnect' : 'Connect'}
