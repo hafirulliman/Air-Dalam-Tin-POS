@@ -20,7 +20,7 @@ export function AppShell() {
 
   // fixed inset-0: always exactly the visible screen, even when Android hides or shows its bars
   return (
-    <div className="fixed inset-0 flex overflow-hidden bg-canvas">
+    <div className="fixed inset-x-0 top-0 bottom-0 flex overflow-hidden bg-canvas [.app-fit_&]:bottom-auto [.app-fit_&]:h-(--app-h)">
       <Sidebar collapsed={collapsed} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onToggleSidebar={toggle} />

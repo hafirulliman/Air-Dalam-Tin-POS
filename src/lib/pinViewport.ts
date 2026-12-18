@@ -11,8 +11,24 @@ export function pinViewport(): () => void {
   const root = document.documentElement
   root.classList.add('app-locked')
 
+  // iPhone/iPad app opened from the Home Screen: Safari can report a screen
+  // shorter than it is (by about the status bar), leaving a strip at the
+  // bottom. When the app fills the whole screen, size the frame to the screen.
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
+  const fit = () => {
+    if (!standalone) return
+    const landscape = window.innerWidth > window.innerHeight
+    const sw = landscape ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)
+    const sh = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)
+    const full = Math.abs(window.innerWidth - sw) <= 2 && sh > window.innerHeight
+    if (full) root.style.setProperty('--app-h', `${sh}px`)
+    else root.style.removeProperty('--app-h')
+    root.classList.toggle('app-fit', full)
+  }
+
   let frame = 0
   const reset = () => {
+    fit()
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
       const el = document.activeElement as HTMLElement | null
@@ -28,13 +44,17 @@ export function pinViewport(): () => void {
   window.addEventListener('orientationchange', later)
   window.addEventListener('scroll', reset, { passive: true })
   window.visualViewport?.addEventListener('resize', reset)
+  window.addEventListener('resize', reset)
 
   return () => {
     root.classList.remove('app-locked')
+    root.style.removeProperty('--app-h')
+    root.classList.remove('app-fit')
     cancelAnimationFrame(frame)
     document.removeEventListener('focusout', later)
     window.removeEventListener('orientationchange', later)
     window.removeEventListener('scroll', reset)
     window.visualViewport?.removeEventListener('resize', reset)
+    window.removeEventListener('resize', reset)
   }
 }
