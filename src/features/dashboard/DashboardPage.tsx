@@ -14,7 +14,7 @@ import { Delta, EmptyState } from '@/components/ui/misc'
 import { DataSourceNotice, LoadError, LoadingLine } from '@/components/domain/DataNotices'
 import { useSalesWithComparison } from '@/data/useTransactions'
 import { changeVsPrevious, filterSales, summarize } from '@/lib/analytics'
-import { PAYMENT_LABELS, PAYMENT_ORDER, formatNumber, formatRM } from '@/lib/format'
+import { PAYMENT_LABELS, usedPaymentOrder, formatNumber, formatRM } from '@/lib/format'
 import { useCurrentUser } from '@/store/session'
 
 export function DashboardPage() {
@@ -103,7 +103,7 @@ export function DashboardPage() {
             <DonutChart
               centerLabel="Total"
               centerValue={formatRM(summary.revenue)}
-              slices={PAYMENT_ORDER.map((m) => ({
+              slices={usedPaymentOrder(summary.byPayment).map((m) => ({
                 key: m,
                 label: PAYMENT_LABELS[m],
                 value: summary.byPayment[m].revenue,

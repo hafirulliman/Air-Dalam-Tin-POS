@@ -66,7 +66,11 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
 export const PAYMENT_ORDER: Exclude<PaymentMethod, 'split'>[] = ['cash', 'qr', 'card']
 
 /** Buttons on the checkout screen */
-export const CHECKOUT_METHODS: PaymentMethod[] = ['cash', 'qr', 'split', 'card']
+export const CHECKOUT_METHODS: PaymentMethod[] = ['cash', 'qr', 'split']
+
+/** Card is no longer offered; old card sales still show up where there are any */
+export const usedPaymentOrder = (byPayment: Record<Exclude<PaymentMethod, 'split'>, { orders: number }>) =>
+  PAYMENT_ORDER.filter((m) => m !== 'card' || byPayment[m].orders > 0)
 
 /** How much of a sale was paid each way. A split sale: QR part + cash part. */
 export function paymentParts(t: { paymentMethod: PaymentMethod; total: number; qrAmount?: number }): Partial<Record<Exclude<PaymentMethod, 'split'>, number>> {

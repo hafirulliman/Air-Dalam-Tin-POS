@@ -228,7 +228,7 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
 
         <div>
           <div className="mb-2 text-xs font-semibold tracking-wide text-muted">Payment method</div>
-          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-4 gap-2.5">
+          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-2.5">
             {CHECKOUT_METHODS.map((m) => {
               const Icon = PAYMENT_ICONS[m]
               const active = method === m
@@ -316,12 +316,6 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
           <Notice className="animate-fade-in">
             Show your DuitNow / e-wallet QR code to the customer. Press <b>Complete sale</b> only after you see the payment
             confirmation on your phone. (This app records the payment; it does not process it.)
-          </Notice>
-        )}
-        {method === 'card' && (
-          <Notice className="animate-fade-in">
-            Charge <b>{formatRM(totals.total)}</b> on your card terminal. Press <b>Complete sale</b> after the terminal shows
-            “Approved”. (This app records the payment; it does not process it.)
           </Notice>
         )}
       </div>

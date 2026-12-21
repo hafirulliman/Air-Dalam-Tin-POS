@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { changeVsPrevious, filterSales, salesByCategory, salesByHour, summarize } from '@/lib/analytics'
 import { downloadCSV, toCSV } from '@/lib/csv'
-import { PAYMENT_LABELS, PAYMENT_ORDER, formatNumber, formatPercent, formatRM } from '@/lib/format'
+import { PAYMENT_LABELS, usedPaymentOrder, formatNumber, formatPercent, formatRM } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { DataSourceNotice, LoadError, LoadingLine } from '@/components/domain/DataNotices'
 import { useSalesWithComparison } from '@/data/useTransactions'
@@ -90,7 +90,7 @@ export function ReportsPage() {
               centerLabel="Total"
               centerValue={formatRM(summary.revenue)}
               size={164}
-              slices={PAYMENT_ORDER.map((m) => ({
+              slices={usedPaymentOrder(summary.byPayment).map((m) => ({
                 key: m,
                 label: PAYMENT_LABELS[m],
                 value: summary.byPayment[m].revenue,

@@ -7,6 +7,7 @@
 --   cash part only.
 -- * The close-shift report counts the cash part in the cash drawer and
 --   the QR part under QR Pay.
+-- * The Card payment method is turned off.
 -- * Existing sales are not changed. Safe to run more than once.
 -- =====================================================================
 
@@ -14,6 +15,9 @@ alter table public.payment_methods drop constraint if exists payment_methods_cod
 alter table public.payment_methods add constraint payment_methods_code_check check (code in ('cash', 'qr', 'card', 'split'));
 insert into public.payment_methods (code, label, sort_order) values ('split', 'Split', 4)
 on conflict (code) do nothing;
+
+-- Card is not used: turn it off (old card sales, if any, keep their method)
+update public.payment_methods set active = false where code = 'card';
 
 alter table public.transactions add column if not exists qr_amount integer;
 alter table public.transactions drop constraint if exists transactions_qr_amount_check;
