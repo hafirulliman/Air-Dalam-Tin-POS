@@ -18,7 +18,7 @@ import { useOutbox } from '@/store/outbox'
 import { useTrainingMode } from '@/store/mode'
 import { useToast } from '@/components/ui/Toast'
 import { resolveRange } from '@/lib/dates'
-import { PAYMENT_LABELS, PAYMENT_ORDER, formatDate, formatNumber, formatRM } from '@/lib/format'
+import { CHECKOUT_METHODS, PAYMENT_LABELS, formatDate, formatNumber, formatRM } from '@/lib/format'
 import { useCurrentUser } from '@/store/session'
 import { exportTransactionsCSV } from './salesCsv'
 
@@ -50,7 +50,8 @@ export function SalesHistoryPage() {
   const queued = outbox.filter((o) => o.preview.isSample === training)
 
   const filtered = useMemo(
-    () => transactions.filter((t) => payment === 'all' || t.paymentMethod === payment),
+    // Cash and QR Pay also list split sales, which were paid partly each way
+    () => transactions.filter((t) => payment === 'all' || t.paymentMethod === payment || (t.paymentMethod === 'split' && (payment === 'cash' || payment === 'qr'))),
     [transactions, payment],
   )
 
@@ -114,7 +115,7 @@ export function SalesHistoryPage() {
           }}
           options={[
             { value: 'all', label: 'All payments' },
-            ...PAYMENT_ORDER.map((m) => {
+            ...CHECKOUT_METHODS.map((m) => {
               const Icon = PAYMENT_ICONS[m]
               return { value: m, label: PAYMENT_LABELS[m], icon: <Icon /> }
             }),

@@ -275,14 +275,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"receipt_no": string,"recorded_at": string,"refunded_total": number,"shift_id": string | null,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
+                    "cash_received": number | null,"cashier_id": string | null,"cashier_name": string,"change_due": number | null,"client_ref": string,"created_at": string,"discount": number,"id": string,"is_sample": boolean,"payment_method": string,"qr_amount": number | null,"receipt_no": string,"recorded_at": string,"refunded_total": number,"shift_id": string | null,"status": string,"subtotal": number,"synced_late": boolean,"total": number,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"receipt_no": string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref": string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method": string,"qr_amount"?: number | null,"receipt_no": string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal": number,"synced_late"?: boolean,"total": number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"receipt_no"?: string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
+                    "cash_received"?: number | null,"cashier_id"?: string | null,"cashier_name"?: string,"change_due"?: number | null,"client_ref"?: string,"created_at"?: string,"discount"?: number,"id"?: string,"is_sample"?: boolean,"payment_method"?: string,"qr_amount"?: number | null,"receipt_no"?: string,"recorded_at"?: string,"refunded_total"?: number,"shift_id"?: string | null,"status"?: string,"subtotal"?: number,"synced_late"?: boolean,"total"?: number,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -330,7 +330,7 @@ isOneToOne: false
 { Args: { "p_counted_cash"?: number,"p_note"?: string,"p_shift_id": string }; Returns: Json
                            },
 "complete_sale":
-{ Args: { "p_cash_received"?: number,"p_client_ref": string,"p_created_at"?: string,"p_discount_type"?: string,"p_discount_value"?: number,"p_is_sample"?: boolean,"p_items": Json,"p_offline"?: boolean,"p_payment_method": string }; Returns: string
+{ Args: { "p_cash_received"?: number,"p_client_ref": string,"p_created_at"?: string,"p_discount_type"?: string,"p_discount_value"?: number,"p_is_sample"?: boolean,"p_items": Json,"p_offline"?: boolean,"p_payment_method": string,"p_qr_amount"?: number }; Returns: string
                            },
 "current_role_name":
 { Args: Record<PropertyKey, never>; Returns: string

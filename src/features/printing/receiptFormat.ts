@@ -7,7 +7,7 @@
  * what you preview is what prints.
  */
 import type { BusinessSettings, PaperWidth, Refund, Transaction } from '@/types'
-import { PAYMENT_LABELS } from '@/lib/format'
+import { PAYMENT_LABELS, paymentParts } from '@/lib/format'
 
 /** Extra dots between double-height letters on the printer (a letter is 12 dots wide) */
 export const TALL_LETTER_GAP = 2
@@ -99,8 +99,13 @@ export function buildReceipt(
   if (tx.discount > 0) row('Discount', `-${money(tx.discount)}`)
   row('TOTAL', `RM${money(tx.total)}`, { bold: true })
   row('Payment', PAYMENT_LABELS[tx.paymentMethod])
-  if (tx.paymentMethod === 'cash' && tx.cashReceived !== undefined) {
-    row('Cash', money(tx.cashReceived))
+  if (tx.paymentMethod === 'split') {
+    const parts = paymentParts(tx)
+    row('  QR Pay', money(parts.qr ?? 0))
+    row('  Cash', money(parts.cash ?? 0))
+  }
+  if ((tx.paymentMethod === 'cash' || tx.paymentMethod === 'split') && tx.cashReceived !== undefined) {
+    row(tx.paymentMethod === 'split' ? 'Cash received' : 'Cash', money(tx.cashReceived))
     row('Change', money(tx.change ?? 0))
   }
   if (tx.refunds?.length) {

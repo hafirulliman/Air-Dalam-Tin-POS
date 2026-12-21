@@ -17,7 +17,7 @@ import { voidSale } from '@/data/api'
 import { errorMessage } from '@/lib/supabase'
 import { printOrderSlip, printReceipt, usePrinter, type PrintJob } from '@/features/printing/printer'
 import { ReceiptPaper } from '@/features/printing/ReceiptPreview'
-import { PAYMENT_LABELS, formatDate, formatRM, formatTime } from '@/lib/format'
+import { PAYMENT_LABELS, formatDate, formatRM, formatTime, paymentParts } from '@/lib/format'
 import { useAppData } from '@/store/dataStore'
 import { useCurrentUser } from '@/store/session'
 import { RefundDialog, usePrintRefund } from './RefundDialog'
@@ -249,7 +249,13 @@ export function TransactionDetailPage() {
                   <KeyValue label="Net after refunds" value={formatRM(tx.total - refunded)} strong />
                 </>
               )}
-              {tx.paymentMethod === 'cash' && tx.cashReceived !== undefined && (
+              {tx.paymentMethod === 'split' && (
+                <>
+                  <KeyValue label="Paid by QR" value={formatRM(paymentParts(tx).qr ?? 0)} />
+                  <KeyValue label="Paid in cash" value={formatRM(paymentParts(tx).cash ?? 0)} />
+                </>
+              )}
+              {(tx.paymentMethod === 'cash' || tx.paymentMethod === 'split') && tx.cashReceived !== undefined && (
                 <>
                   <KeyValue label="Cash received" value={formatRM(tx.cashReceived)} />
                   <KeyValue label="Change" value={formatRM(tx.change ?? 0)} />

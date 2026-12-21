@@ -8,7 +8,8 @@
 
 export type Role = 'owner' | 'cashier'
 
-export type PaymentMethod = 'cash' | 'qr' | 'card'
+/** 'split' = part cash, part QR in one sale */
+export type PaymentMethod = 'cash' | 'qr' | 'card' | 'split'
 
 export interface AppUser {
   id: string
@@ -77,7 +78,9 @@ export interface Transaction {
   discount: number
   total: number
   paymentMethod: PaymentMethod
-  /** Cash handed over by the customer (cash payments only) */
+  /** Split payments only: the part paid by QR. The rest of the total is paid in cash. */
+  qrAmount?: number
+  /** Cash handed over by the customer (cash and split payments) */
   cashReceived?: number
   change?: number
   cashierId: string | null

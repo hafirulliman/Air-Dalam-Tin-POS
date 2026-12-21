@@ -23,6 +23,8 @@ export interface CompleteSaleInput {
   discount: Discount | null
   paymentMethod: PaymentMethod
   cashReceived?: number
+  /** Split payments only: the part paid by QR. The rest is paid in cash. */
+  qrAmount?: number
   isSample: boolean
   cashier: { id: string; name: string }
 }
@@ -49,13 +51,21 @@ export async function completeSale(input: CompleteSaleInput): Promise<SaleResult
   if (input.paymentMethod === 'cash' && (input.cashReceived === undefined || input.cashReceived < priced.total)) {
     throw new SaleError('Cash received is less than the total.')
   }
+  const split = input.paymentMethod === 'split'
+  const cashPart = split ? priced.total - (input.qrAmount ?? 0) : 0
+  if (split) {
+    if (!input.qrAmount || input.qrAmount < 1) throw new SaleError('Enter how much the customer pays in cash.')
+    if (input.qrAmount >= priced.total) throw new SaleError('The QR part must be less than the total. Choose QR Pay for the full amount.')
+    if (input.cashReceived === undefined || input.cashReceived < cashPart) throw new SaleError('Cash received is less than the cash part.')
+  }
 
   const request: SaleRequest = {
     clientRef: input.clientRef,
     lines: priced.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
     discount: input.discount,
     paymentMethod: input.paymentMethod,
-    cashReceived: input.paymentMethod === 'cash' ? input.cashReceived : undefined,
+    cashReceived: input.paymentMethod === 'cash' || split ? input.cashReceived : undefined,
+    qrAmount: split ? input.qrAmount : undefined,
     isSample: input.isSample,
   }
 
@@ -75,8 +85,9 @@ export async function completeSale(input: CompleteSaleInput): Promise<SaleResult
     discount: priced.discountAmount,
     total: priced.total,
     paymentMethod: input.paymentMethod,
+    qrAmount: request.qrAmount,
     cashReceived: request.cashReceived,
-    change: request.cashReceived !== undefined ? request.cashReceived - priced.total : undefined,
+    change: request.cashReceived !== undefined ? request.cashReceived - (split ? cashPart : priced.total) : undefined,
     cashierId: input.cashier.id,
     cashierName: input.cashier.name,
     status: 'completed',
@@ -98,6 +109,10 @@ export async function completeSale(input: CompleteSaleInput): Promise<SaleResult
     // The sale may or may not have reached the server; the queue retries with
     // the same clientRef, and the database ignores the duplicate.
     if (isNetworkError(e)) return queue()
+    // The database has not had the split payment update yet (Supabase SQL file split_payment)
+    if (split && /p_qr_amount|Unknown payment method|qr_amount/i.test(String((e as { message?: string })?.message ?? ''))) {
+      throw new SaleError('Split payment is not set up in the database yet. Use Cash or QR Pay for now, and ask the owner to run the split payment SQL.')
+    }
     throw new SaleError(errorMessage(e))
   }
 

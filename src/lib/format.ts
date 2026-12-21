@@ -59,7 +59,18 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash: 'Cash',
   qr: 'QR Pay',
   card: 'Card',
+  split: 'Split',
 }
 
-/** Order used everywhere payment methods are listed or charted */
-export const PAYMENT_ORDER: PaymentMethod[] = ['cash', 'qr', 'card']
+/** Order used everywhere payment methods are listed or charted. A split sale is charted as its cash and QR parts. */
+export const PAYMENT_ORDER: Exclude<PaymentMethod, 'split'>[] = ['cash', 'qr', 'card']
+
+/** Buttons on the checkout screen */
+export const CHECKOUT_METHODS: PaymentMethod[] = ['cash', 'qr', 'split', 'card']
+
+/** How much of a sale was paid each way. A split sale: QR part + cash part. */
+export function paymentParts(t: { paymentMethod: PaymentMethod; total: number; qrAmount?: number }): Partial<Record<Exclude<PaymentMethod, 'split'>, number>> {
+  if (t.paymentMethod !== 'split') return { [t.paymentMethod]: t.total }
+  const qr = Math.min(t.qrAmount ?? 0, t.total)
+  return { cash: t.total - qr, qr }
+}

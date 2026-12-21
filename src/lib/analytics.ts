@@ -1,6 +1,6 @@
 import type { Category, PaymentMethod, Product, Transaction } from '@/types'
 import { addDays, previousRange, type DateRange } from './dates'
-import { PAYMENT_ORDER } from './format'
+import { PAYMENT_ORDER, paymentParts } from './format'
 
 export interface ProductStat {
   productId: string
@@ -23,7 +23,7 @@ export interface SalesSummary {
   units: number
   averageOrder: number
   discount: number
-  byPayment: Record<PaymentMethod, { revenue: number; orders: number }>
+  byPayment: Record<Exclude<PaymentMethod, 'split'>, { revenue: number; orders: number }>
   topProducts: ProductStat[]
   trend: TrendPoint[]
 }
@@ -64,8 +64,13 @@ export function summarize(transactions: Transaction[], range: DateRange, now = n
   for (const t of sales) {
     revenue += netTotal(t)
     discount += t.discount
-    byPayment[t.paymentMethod].revenue += netTotal(t)
-    byPayment[t.paymentMethod].orders += 1
+    // A split sale counts its cash part under Cash and its QR part under QR (refunds shared in proportion)
+    const net = netTotal(t)
+    for (const [m, part] of Object.entries(paymentParts(t)) as [keyof typeof byPayment, number][]) {
+      if (part <= 0) continue
+      byPayment[m].revenue += t.total > 0 ? Math.round((net * part) / t.total) : 0
+      byPayment[m].orders += 1
+    }
     for (const i of t.items) {
       const line = netLine(i)
       if (!line.quantity) continue

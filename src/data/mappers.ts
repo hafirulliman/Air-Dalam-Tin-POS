@@ -99,6 +99,7 @@ export function toTransaction(r: TransactionRow): Transaction {
     discount: r.discount,
     total: r.total,
     paymentMethod: r.payment_method as PaymentMethod,
+    qrAmount: r.qr_amount ?? undefined,
     cashReceived: r.cash_received ?? undefined,
     change: r.change_due ?? undefined,
     cashierId: r.cashier_id,

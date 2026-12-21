@@ -162,6 +162,8 @@ export interface SaleRequest {
   discount: Discount | null
   paymentMethod: PaymentMethod
   cashReceived?: number
+  /** Split payments only: the part paid by QR */
+  qrAmount?: number
   isSample: boolean
   /** Set when uploading a sale that was taken while offline */
   offlineCreatedAt?: string
@@ -179,6 +181,8 @@ export async function rpcCompleteSale(req: SaleRequest, signal?: AbortSignal): P
     p_is_sample: req.isSample,
     p_offline: Boolean(req.offlineCreatedAt),
     p_created_at: req.offlineCreatedAt,
+    // Sent only for split sales, so cash and QR sales also work on a database without the split update
+    ...(req.qrAmount !== undefined ? { p_qr_amount: req.qrAmount } : {}),
   })
   if (signal) call = call.abortSignal(signal)
   return check(await call)

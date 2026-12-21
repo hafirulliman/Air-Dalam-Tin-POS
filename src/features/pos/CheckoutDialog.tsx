@@ -9,7 +9,7 @@ import { Notice } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { ReceiptPreview } from '@/features/printing/ReceiptPreview'
 import { cn } from '@/lib/cn'
-import { PAYMENT_LABELS, PAYMENT_ORDER, formatRM, formatTime, parseRM } from '@/lib/format'
+import { CHECKOUT_METHODS, PAYMENT_LABELS, formatRM, formatTime, paymentParts, parseRM } from '@/lib/format'
 import { useCart } from '@/store/cart'
 import { newId, useAppData } from '@/store/dataStore'
 import { useTrainingMode } from '@/store/mode'
@@ -41,6 +41,8 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
 
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [cashRaw, setCashRaw] = useState('')
+  // Split payment: the cash part the customer pays; the rest is paid by QR
+  const [cashPartRaw, setCashPartRaw] = useState('')
   const [processing, setProcessing] = useState(false)
   const [done, setDone] = useState<Transaction | null>(null)
   const [queued, setQueued] = useState(false)
@@ -58,9 +60,23 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
     return () => clearTimeout(t)
   }, [done])
 
-  const cash = parseRM(cashRaw)
-  const cashOk = method !== 'cash' || (Number.isFinite(cash) && cash >= totals.total)
-  const change = method === 'cash' && Number.isFinite(cash) ? cash - totals.total : 0
+  const split = method === 'split'
+  const cashPart = parseRM(cashPartRaw)
+  const splitOk = split && Number.isFinite(cashPart) && cashPart > 0 && cashPart < totals.total
+  const qrPart = splitOk ? totals.total - cashPart : 0
+  // Cash the customer must hand over: the whole total, or the cash part of a split
+  const cashDue = split ? (splitOk ? cashPart : 0) : totals.total
+  // For a split, an empty "cash received" means the exact cash part
+  const cash = split && !cashRaw.trim() ? cashDue : parseRM(cashRaw)
+  const takesCash = method === 'cash' || split
+  const cashOk = split ? splitOk && Number.isFinite(cash) && cash >= cashDue : method !== 'cash' || (Number.isFinite(cash) && cash >= totals.total)
+  const change = takesCash && Number.isFinite(cash) && cash >= cashDue ? cash - cashDue : 0
+  const pickMethod = (m: PaymentMethod) => {
+    if (m === method) return
+    setMethod(m)
+    setCashRaw('')
+    setCashPartRaw('')
+  }
 
   /** Order slip: drinks to make, no prices. Also for offline sales (temporary number). */
   const printOrder = async (tx: Transaction) => {
@@ -96,7 +112,8 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
         lines: cart.lines,
         discount: cart.discount,
         paymentMethod: method,
-        cashReceived: method === 'cash' ? cash : undefined,
+        cashReceived: takesCash ? cash : undefined,
+        qrAmount: split ? qrPart : undefined,
         isSample: training,
         cashier: { id: user.id, name: user.name },
       })
@@ -120,6 +137,7 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
   }
 
   if (done) {
+    const doneCash = done.paymentMethod === 'cash' || done.paymentMethod === 'split'
     return (
       <Modal open={open} onClose={onClose} size="md" hideClose dismissible={false}>
         <div className="flex flex-col items-center pt-6 text-center">
@@ -136,6 +154,11 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
             {queued ? "Temporary no. " : "#"}
             {done.receiptNo} · {formatTime(done.createdAt)} · {PAYMENT_LABELS[done.paymentMethod]}
           </p>
+          {done.paymentMethod === 'split' && (
+            <p className="mt-1 text-sm font-medium text-text tabular">
+              QR {formatRM(paymentParts(done).qr ?? 0)} + Cash {formatRM(paymentParts(done).cash ?? 0)}
+            </p>
+          )}
           {queued && (
             <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning-ink">
               No internet right now. This sale is stored on this device and will upload automatically when the connection
@@ -152,10 +175,10 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
               <div className="text-xs text-muted">Total paid</div>
               <div className="mt-1 text-2xl font-bold text-text tabular">{formatRM(done.total)}</div>
             </div>
-            <div className={cn('rounded-2xl border p-4', done.paymentMethod === 'cash' ? 'border-success/30 bg-success/10' : 'border-line bg-raised/60')}>
-              <div className="text-xs text-muted">{done.paymentMethod === 'cash' ? 'Change to give' : 'Items'}</div>
-              <div className={cn('mt-1 text-2xl font-bold tabular', done.paymentMethod === 'cash' ? 'text-success-ink' : 'text-text')}>
-                {done.paymentMethod === 'cash' ? formatRM(done.change ?? 0) : done.items.reduce((s, i) => s + i.quantity, 0)}
+            <div className={cn('rounded-2xl border p-4', doneCash ? 'border-success/30 bg-success/10' : 'border-line bg-raised/60')}>
+              <div className="text-xs text-muted">{doneCash ? 'Change to give' : 'Items'}</div>
+              <div className={cn('mt-1 text-2xl font-bold tabular', doneCash ? 'text-success-ink' : 'text-text')}>
+                {doneCash ? formatRM(done.change ?? 0) : done.items.reduce((s, i) => s + i.quantity, 0)}
               </div>
             </div>
           </div>
@@ -205,8 +228,8 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
 
         <div>
           <div className="mb-2 text-xs font-semibold tracking-wide text-muted">Payment method</div>
-          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-2.5">
-            {PAYMENT_ORDER.map((m) => {
+          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-4 gap-2.5">
+            {CHECKOUT_METHODS.map((m) => {
               const Icon = PAYMENT_ICONS[m]
               const active = method === m
               return (
@@ -215,7 +238,7 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  onClick={() => setMethod(m)}
+                  onClick={() => pickMethod(m)}
                   className={cn(
                     'flex h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border text-sm font-semibold transition-colors',
                     active ? 'border-brand bg-brand/12 text-text ring-1 ring-brand' : 'border-line bg-raised/50 text-muted hover:text-text',
@@ -229,11 +252,40 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
           </div>
         </div>
 
-        {method === 'cash' && (
+        {split && (
+          <div className="animate-fade-in space-y-3">
+            <div className="text-xs font-semibold tracking-wide text-muted">Cash part</div>
+            <Input
+              inputMode="decimal"
+              prefix="RM"
+              placeholder="How much in cash?"
+              value={cashPartRaw}
+              onChange={(e) => {
+                setCashPartRaw(e.target.value)
+                setCashRaw('')
+              }}
+            />
+            {cashPartRaw.trim() && !splitOk && (
+              <p className="text-xs text-danger-ink">Enter an amount between RM0.01 and {formatRM(Math.max(totals.total - 1, 0))}.</p>
+            )}
+            <div className="flex items-center justify-between rounded-xl bg-brand/10 px-4 py-3 text-brand-ink">
+              <span className="text-sm font-medium">QR part (transfer)</span>
+              <span className="text-xl font-bold tabular">{formatRM(qrPart)}</span>
+            </div>
+            {splitOk && (
+              <Notice>
+                Check the QR transfer of <b>{formatRM(qrPart)}</b> on your phone, and take <b>{formatRM(cashPart)}</b> in cash, before you
+                press <b>Complete sale</b>.
+              </Notice>
+            )}
+          </div>
+        )}
+
+        {takesCash && (!split || splitOk) && (
           <div className="animate-fade-in space-y-3">
             <div className="text-xs font-semibold tracking-wide text-muted">Cash received</div>
             <div className="grid grid-cols-4 gap-2">
-              {cashSuggestions(totals.total).map((v, i) => (
+              {cashSuggestions(cashDue).map((v, i) => (
                 <button
                   key={v}
                   type="button"
@@ -247,7 +299,7 @@ export function CheckoutDialog({ open, onClose, totals }: { open: boolean; onClo
                 </button>
               ))}
             </div>
-            <Input inputMode="decimal" prefix="RM" placeholder="Other amount" value={cashRaw} onChange={(e) => setCashRaw(e.target.value)} />
+            <Input inputMode="decimal" prefix="RM" placeholder={split ? 'Other amount (empty = exact)' : 'Other amount'} value={cashRaw} onChange={(e) => setCashRaw(e.target.value)} />
             <div
               className={cn(
                 'flex items-center justify-between rounded-xl px-4 py-3',
