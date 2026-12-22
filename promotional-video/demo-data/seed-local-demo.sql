@@ -7,7 +7,7 @@ declare
   v_owner uuid; v_cashier uuid; v_shift uuid;
   v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
   v_day date; v_orders int; v_created timestamptz; v_tx uuid;
-  v_cutoff timestamptz := (v_today + time '21:15') at time zone 'Asia/Kuala_Lumpur';
+  v_cutoff timestamptz := now() - interval '1 minute';
   v_sub int; v_lines int; v_p record; v_qty int; v_m text; v_cash int; v_qr int; r float;
 begin
   select id into v_owner from auth.users where email = 'owner@test.local';
@@ -37,8 +37,7 @@ begin
       v_created := (v_day + make_interval(
           hours => (array[10,11,12,12,13,13,14,15,16,17,17,18,18,19,19,20,21])[1 + floor(random() * 17)::int],
           mins => floor(random() * 60)::int)) at time zone 'Asia/Kuala_Lumpur';
-      -- the screenshots are taken with the browser clock set to 21:20 today
-      continue when v_created > v_cutoff;
+            continue when v_created > v_cutoff;
       v_tx := gen_random_uuid(); v_sub := 0;
       v_lines := case when random() < 0.6 then 1 when random() < 0.85 then 2 else 3 end;
       insert into public.transactions (id, receipt_no, client_ref, created_at, recorded_at, subtotal, total, payment_method, cashier_id, cashier_name, shift_id)
@@ -55,7 +54,7 @@ begin
         v_sub := v_sub + v_p.price * v_qty;
       end loop;
       r := random();
-      v_m := case when r < 0.5 then 'cash' when r < 0.88 then 'qr' else 'split' end;
+      v_m := case when r < 0.52 then 'cash' else 'qr' end;  -- no split in the promo
       v_qr := case when v_m = 'split' then greatest(100, (v_sub / 2 / 100) * 100) end;
       v_cash := case when v_m = 'cash' then (ceil(v_sub / 1000.0) * 1000)::int
                      when v_m = 'split' then v_sub - v_qr end;
