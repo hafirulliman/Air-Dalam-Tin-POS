@@ -10,7 +10,7 @@ import { Phone3D, Tablet3D } from './Devices3D'
 import { LogoTile, Printer3D } from './Printer3D'
 import * as TL from './timeline'
 
-const FLOOR_Y = -2.45
+const FLOOR_Y = -2.32
 
 function CameraRig({ f }: { f: number }) {
   const cam = useThree((s) => s.camera)
@@ -30,6 +30,45 @@ function Posed({ pose, children }: { pose: TL.Pose; children: React.ReactNode })
     <group position={pose.p} rotation={new THREE.Euler(pose.r[0], pose.r[1], pose.r[2], 'YXZ')} scale={pose.s}>
       {children}
     </group>
+  )
+}
+
+/** A soft Gaussian falloff, used for every shadow on the floor. */
+let gaussTex: THREE.Texture | null = null
+function gaussian() {
+  if (gaussTex) return gaussTex
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const img = g.createImageData(256, 256)
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const dx = (x - 127.5) / 128
+      const dy = (y - 127.5) / 128
+      const a = Math.exp(-(dx * dx + dy * dy) / (2 * 0.16)) // Gaussian, sigma 0.4
+      const i = (y * 256 + x) * 4
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 0
+      img.data[i + 3] = Math.round(255 * a * Math.min(1, (1 - Math.hypot(dx, dy)) * 4))
+    }
+  g.putImageData(img, 0, 0)
+  gaussTex = new THREE.CanvasTexture(c)
+  return gaussTex
+}
+
+/**
+ * The shadow an object throws on the floor: sharper and darker when it is low,
+ * wider and softer as it rises, shifted a little away from the key light.
+ */
+function BlobShadow({ p, ry, w, d, bottom }: { p: [number, number, number]; ry: number; w: number; d: number; bottom: number }) {
+  const h = Math.max(0, p[1] - bottom - FLOOR_Y)
+  const spread = 1 + h * 0.45
+  const op = Math.max(0, 0.85 - h * 0.17)
+  if (op <= 0.01) return null
+  return (
+    <mesh position={[p[0] + h * 0.08, FLOOR_Y + 0.01, p[2] - h * 0.05]} rotation={[-Math.PI / 2, 0, ry]} renderOrder={1}>
+      <planeGeometry args={[w * spread, d * spread]} />
+      <meshBasicMaterial map={gaussian()} transparent opacity={op} depthWrite={false} toneMapped={false} />
+    </mesh>
   )
 }
 
@@ -55,10 +94,6 @@ function Floor() {
         <planeGeometry args={[26, 26]} />
         <meshStandardMaterial map={tex} roughness={0.85} metalness={0} transparent depthWrite={false} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.002} receiveShadow>
-        <planeGeometry args={[14, 14]} />
-        <shadowMaterial opacity={0.2} />
-      </mesh>
     </group>
   )
 }
@@ -74,14 +109,6 @@ function Scene({ f, imgs }: { f: number; imgs: Images }) {
       <directionalLight
         position={[-1.6, 9, 3.2]}
         intensity={L.key}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-5}
-        shadow-camera-right={5}
-        shadow-camera-top={5}
-        shadow-camera-bottom={-5}
-        shadow-bias={-0.0004}
-        shadow-radius={6}
       />
       {/* rim lights from behind, to draw the metal edges */}
       <spotLight position={[4.5, 3, -5]} angle={0.5} penumbra={1} intensity={L.rim * 25} color="#dbe9ff" />
@@ -113,7 +140,24 @@ function Scene({ f, imgs }: { f: number; imgs: Images }) {
       )}
 
       <Floor />
-      <ContactShadows position={[0, FLOOR_Y + 0.004, 0]} opacity={0.75} scale={12} blur={2.4} far={5} resolution={512} color="#000000" />
+      {(() => {
+        const t = TL.tablet(f)
+        const ph = TL.phone(f)
+        const lg = TL.logo(f)
+        // half of the height each object stands above its centre (upright), roughly
+        return (
+          <>
+            {t.v > 0 && <BlobShadow p={t.p} ry={t.r[1]} w={2.9} d={0.7} bottom={0.84} />}
+            {ph.v > 0 && <BlobShadow p={ph.p} ry={ph.r[1]} w={0.95} d={0.45} bottom={0.74} />}
+            {lg.v > 0 && <BlobShadow p={lg.p} ry={lg.r[1]} w={1.25 * lg.s} d={0.5 * lg.s} bottom={0.5 * lg.s} />}
+            {pr.v && <BlobShadow p={pr.p} ry={pr.r[1]} w={1.75} d={1.9} bottom={0.42} />}
+          </>
+        )
+      })()}
+      {/* Soft, Gaussian-blurred floor shadows: a tighter contact shadow plus a
+          wide, very soft one, both following the objects as they move */}
+      <ContactShadows position={[0, FLOOR_Y + 0.004, 0]} opacity={0.7} scale={12} blur={3} far={3} resolution={1024} color="#000000" />
+
     </>
   )
 }
@@ -151,7 +195,6 @@ export function Film3D({ frame }: { frame?: number }) {
           height={HEIGHT}
           camera={{ fov: 30, near: 0.1, far: 60, position: [0, 0, TL.R] }}
           gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, preserveDrawingBuffer: true }}
-          shadows={{ type: THREE.PCFSoftShadowMap }}
           dpr={1}
         >
           <Scene f={f} imgs={imgs} />
