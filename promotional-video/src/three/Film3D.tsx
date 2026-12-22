@@ -1,4 +1,4 @@
-import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
+import { Environment, Lightformer } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { ThreeCanvas } from '@remotion/three'
 import { AbsoluteFill, useCurrentFrame } from 'remotion'
@@ -111,12 +111,6 @@ function Scene({ f, imgs }: { f: number; imgs: Images }) {
           </group>
         </group>
       )}
-
-      {lg.v > 0 && <BlobShadow p={lg.p} ry={lg.r[1]} w={1.3 * lg.s} d={0.55 * lg.s} bottom={0.5 * lg.s} />}
-      {t.v > 0 && <BlobShadow p={t.p} ry={t.r[1]} w={3 * t.s} d={0.8 * t.s} bottom={0.84 * t.s} />}
-      {ph.v > 0 && <BlobShadow p={ph.p} ry={ph.r[1]} w={1 * ph.s} d={0.45 * ph.s} bottom={0.74 * ph.s} />}
-      {pr.v && <BlobShadow p={[pr.p[0], pr.p[1], pr.p[2]]} ry={pr.r[1]} w={1.2 * pr.s} d={1.3 * pr.s} bottom={0.2 * pr.s} strength={1.4} />}
-      <ContactShadows position={[0, FLOOR_Y + 0.004, 0]} opacity={0.35} scale={12} blur={3} far={2.5} resolution={1024} color="#1b2330" />
     </>
   )
 }

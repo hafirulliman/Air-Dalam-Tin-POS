@@ -40,10 +40,10 @@ export function camera(f: number) {
 
 /** The favicon tile: extrudes, catches a light sweep, then rises away; returns for the end. */
 export function logo(f: number): Pose & { extrude: number; sweep: number } {
-  const extrude = tr(f, [[8, 0.04], [56, 1]])
+  const extrude = 1
   const sweep = kf(f, [[48, 0], [96, 1]])
   if (f < 200) {
-    const y = tr(f, [[0, 0.05], [104, 0.05], [160, 3.9]])
+    const y = tr(f, [[0, -0.25], [60, 0.05], [104, 0.05], [160, 3.9]])
     return {
       p: [0, y + float(f, 0.02, 3.5, 0), 0],
       r: [tr(f, [[0, 0.14], [90, 0.04]]), tr(f, [[0, -0.42], [100, 0.08], [160, 0.3]]), 0],
@@ -119,9 +119,9 @@ export function printer(f: number) {
   const led = kf(f, [[966, 0], [974, 1]])
   const paper = kf(f, [[976, 0], [1038, 1]], Easing.bezier(0.3, 0, 0.6, 1))
   return {
-    p: [x, -0.75 + float(f, 0.012, 3, 0.3), 0] as [number, number, number],
+    p: [x, -1.42 + float(f, 0.012, 3, 0.3), 0] as [number, number, number],
     r: [0.34, ry, 0] as [number, number, number],
-    s: 1.95,
+    s: 1.6,
     led,
     paper,
     v: f > 902 && f < 1098,

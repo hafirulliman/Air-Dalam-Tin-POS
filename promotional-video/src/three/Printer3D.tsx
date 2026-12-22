@@ -252,12 +252,12 @@ export function LogoTile({ imgs, extrude = 1, sweep = -1 }: { imgs: Images; extr
     [mats],
   )
   mats.sweepTex.offset.x = 0.9 - sweep * 1.8
-  const z = 0.081 * extrude
+  const z = 0.087 * extrude // clear of the body face, so the two never flicker
   return (
     <group>
       <mesh geometry={geo.body} material={mats.body} castShadow scale-z={extrude} />
       <mesh geometry={geo.face} material={mats.face} position-z={z} />
-      {sweep > 0 && sweep < 1 && <mesh geometry={geo.face} material={sweepMat} position-z={z + 0.002} />}
+      {sweep > 0 && sweep < 1 && <mesh geometry={geo.face} material={sweepMat} position-z={z + 0.008} />}
       <mesh geometry={geo.face} material={mats.face} position-z={-z} rotation-y={Math.PI} />
     </group>
   )
