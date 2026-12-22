@@ -18,13 +18,19 @@ export const TABLET: DeviceScript = {
   cssW: 1280,
   cssH: 800,
   presses: [
-    { at: 382, box: T.tab.month, to: 'tab-month' },
-    { at: 468, box: T.tab.pos, to: 'tab-pos' },
-    { at: 540, box: T.tab.milky, to: 'tab-milky' },
-    { at: 574, box: T.tab.drink1, to: 'tab-drink1' },
-    { at: 612, box: T.tab.yakult, to: 'tab-yakult' },
-    { at: 646, box: T.tab.drink2, to: 'tab-drink2' },
-    { at: 688, box: T.tab.sales, to: 'tab-sales' },
+    // Scene 3: categories, drinks, order, checkout
+    { at: 292, box: T.tab.pos, to: 'tab-pos' },
+    { at: 326, box: T.tab.milky, to: 'tab-milky' },
+    { at: 356, box: T.tab.drink1, to: 'tab-drink1' },
+    { at: 388, box: T.tab.yakult, to: 'tab-yakult' },
+    { at: 416, box: T.tab.drink2, to: 'tab-drink2' },
+    { at: 444, box: T.tab.pay, to: 'tab-pay' },
+    { at: 466, box: T.tab.cash30, to: 'tab-cash30' },
+    { at: 486, box: T.tab.complete, to: 'tab-complete' },
+    // Scene 4: back to a new order, then the sales dashboard
+    { at: 528, box: T.tab.neworder, to: 'tab-neworder' },
+    { at: 556, box: T.tab.dash, to: 'tab-dash' },
+    { at: 616, box: T.tab.month, to: 'tab-month' },
   ],
 }
 export const PHONE: DeviceScript = {
@@ -32,8 +38,8 @@ export const PHONE: DeviceScript = {
   cssW: 390,
   cssH: 797,
   presses: [
-    { at: 424, box: T.ph.week, to: 'ph-week' },
-    { at: 500, box: T.ph.sales, to: 'ph-sales' },
+    { at: 772, box: T.ph.week, to: 'ph-week' },
+    { at: 840, box: T.ph.sales, to: 'ph-sales' },
   ],
 }
 

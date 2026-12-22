@@ -48,31 +48,30 @@ async function press(p, device, name, loc, wait = 0) {
   await shot(t, 'tab-start')
   const chip = (pg, n) => pg.locator('[role=tab], button').filter({ hasText: new RegExp('^' + n + '$') }).first()
   const nav = (n) => t.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: n })
-  await press(t, 'tab', 'month', chip(t, 'This month'), 4000)
+  // The cashier flow on the tablet: categories, drinks, order, checkout (cash)
   await press(t, 'tab', 'pos', nav('POS'))
   await press(t, 'tab', 'milky', chip(t, 'Milky'))
   await press(t, 'tab', 'drink1', t.getByRole('button', { name: /^Add Mango Milky,/ }))
   await press(t, 'tab', 'yakult', chip(t, 'Yakult'))
   await press(t, 'tab', 'drink2', t.getByRole('button', { name: /^Add Strawberry Yakult Pop,/ }))
-  await press(t, 'tab', 'sales', nav('Sales'))
-
-  // A real cash sale of those two drinks, for the receipt on the printer
-  await nav('POS').click(); await t.waitForTimeout(1200)
-  await t.getByRole('button', { name: 'Pay Now' }).click()
-  await t.getByRole('radio', { name: 'Cash' }).click()
-  await t.getByRole('button', { name: 'RM30', exact: true }).click()
-  await t.getByRole('button', { name: /Complete sale/ }).click()
-  await t.getByText('Payment recorded').waitFor()
+  await press(t, 'tab', 'pay', t.getByRole('button', { name: 'Pay Now' }), 400)
+  await press(t, 'tab', 'cash30', t.getByRole('button', { name: 'RM30', exact: true }))
+  await press(t, 'tab', 'complete', t.getByRole('button', { name: /Complete sale/ }), 1500)
+  // the receipt of this very sale, for the printer scene
   await t.getByRole('button', { name: /Receipt \(test print\)|Print receipt/ }).click()
   await t.waitForTimeout(1500)
-  await shot(t, 'tab-receipt-dialog')
   const paper = t.locator('[aria-label^="Receipt"]').last()
   await paper.screenshot({ path: path.join(OUT, 'receipt.png'), scale: 'device' })
+  await t.keyboard.press('Escape'); await t.waitForTimeout(600)
+  // the done screen is back underneath; start a new order, then the owner dashboard
+  await t.waitForTimeout(6000) // let the 'test print' notice go away
+  await press(t, 'tab', 'neworder', t.getByRole('button', { name: 'New order' }))
+  await press(t, 'tab', 'dash', nav('Dashboard'), 3000)
+  await press(t, 'tab', 'month', chip(t, 'This month'), 4000)
 
   // ---------- Phone 390 x 797 (iPhone app area), owner ----------
   const ph = await b.newContext({ ...opts, viewport: { width: 390, height: 797 }, deviceScaleFactor: 2 })
   const p = await login(ph, 'owner@test.local', 'dashboard')
-  const chip2 = chip
   await shot(p, 'ph-start')
   await press(p, 'ph', 'week', chip(p, 'This week'), 3000)
   await press(p, 'ph', 'sales', p.getByRole('navigation').getByRole('link', { name: 'Sales' }).last())

@@ -206,8 +206,32 @@ export function Printer3D({ f, imgs, ledOn, paper }: { f: number; imgs: Images; 
   )
 }
 
-/** The app's favicon as a glossy tile: the original artwork on the face, blue rounded body. */
-export function LogoTile({ imgs }: { imgs: Images }) {
+/** A soft diagonal light band for the logo's light sweep. */
+function sweepTexture() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 64
+  const g = c.getContext('2d')!
+  const grd = g.createLinearGradient(0, 0, 512, 0)
+  grd.addColorStop(0, 'rgba(255,255,255,0)')
+  grd.addColorStop(0.42, 'rgba(255,255,255,0)')
+  grd.addColorStop(0.5, 'rgba(255,255,255,0.55)')
+  grd.addColorStop(0.58, 'rgba(255,255,255,0)')
+  grd.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 512, 64)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = THREE.ClampToEdgeWrapping
+  t.center.set(0.5, 0.5)
+  t.rotation = 0.5
+  return t
+}
+
+/**
+ * The app's favicon as a glossy tile: the original artwork on the face, blue
+ * rounded body. `extrude` grows its depth from flat; `sweep` runs a light band across.
+ */
+export function LogoTile({ imgs, extrude = 1, sweep = -1 }: { imgs: Images; extrude?: number; sweep?: number }) {
   const geo = useMemo(
     () => ({ body: roundedSlab(1, 1, 0.16, 0.2, 0.045), face: roundedPlane(0.9, 0.9, 0.16, 24) }),
     [],
@@ -218,15 +242,23 @@ export function LogoTile({ imgs }: { imgs: Images }) {
     t.anisotropy = 8
     t.needsUpdate = true
     return {
-      body: new THREE.MeshPhysicalMaterial({ color: '#63a8c8', roughness: 0.25, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.1 }),
-      face: new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 }),
+      body: new THREE.MeshPhysicalMaterial({ color: '#5a9fc0', roughness: 0.3, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 0.5 }),
+      face: new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15, envMapIntensity: 0.35 }),
+      sweepTex: sweepTexture(),
     }
   }, [imgs])
+  const sweepMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ map: mats.sweepTex, transparent: true, depthWrite: false, toneMapped: false }),
+    [mats],
+  )
+  mats.sweepTex.offset.x = 0.9 - sweep * 1.8
+  const z = 0.081 * extrude
   return (
     <group>
-      <mesh geometry={geo.body} material={mats.body} castShadow />
-      <mesh geometry={geo.face} material={mats.face} position-z={0.081} />
-      <mesh geometry={geo.face} material={mats.face} position-z={-0.081} rotation-y={Math.PI} />
+      <mesh geometry={geo.body} material={mats.body} castShadow scale-z={extrude} />
+      <mesh geometry={geo.face} material={mats.face} position-z={z} />
+      {sweep > 0 && sweep < 1 && <mesh geometry={geo.face} material={sweepMat} position-z={z + 0.002} />}
+      <mesh geometry={geo.face} material={mats.face} position-z={-z} rotation-y={Math.PI} />
     </group>
   )
 }

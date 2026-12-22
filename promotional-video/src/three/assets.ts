@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { continueRender, delayRender, staticFile } from 'remotion'
 
 export const UI = [
-  'tab-start', 'tab-month', 'tab-pos', 'tab-milky', 'tab-drink1', 'tab-yakult', 'tab-drink2', 'tab-sales',
+  'tab-start', 'tab-pos', 'tab-milky', 'tab-drink1', 'tab-yakult', 'tab-drink2', 'tab-pay', 'tab-cash30',
+  'tab-complete', 'tab-neworder', 'tab-dash', 'tab-month',
   'ph-start', 'ph-week', 'ph-sales',
 ] as const
 export type UiName = (typeof UI)[number]

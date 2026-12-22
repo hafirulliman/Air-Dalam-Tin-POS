@@ -25,7 +25,7 @@ const glassReflect = new THREE.MeshPhysicalMaterial({
   opacity: 1,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
-  envMapIntensity: 0.55,
+  envMapIntensity: 0.12,
 })
 
 // ---------------------------------------------------------------------------

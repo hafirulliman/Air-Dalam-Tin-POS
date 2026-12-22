@@ -2,126 +2,109 @@ import { Easing } from 'remotion'
 import { EASE, kf } from '../theme'
 
 /**
- * Where everything is at frame f. 1 unit = 100 mm. The camera stays the same
- * distance from its target with a fixed lens (no zoom): all motion is the camera
- * orbiting and the objects themselves moving.
+ * Minimal, choreographed motion. 1 unit = 100 mm. Everything is keyframed with
+ * the same gentle ease; devices only tilt a little and float slowly. The camera
+ * orbits slowly and pushes in gently on interface details.
  */
 export type Pose = { p: [number, number, number]; r: [number, number, number]; s: number; v: number }
 
-const TAU = Math.PI * 2
-const OUT = Easing.bezier(0.16, 1, 0.3, 1)
-const FALL = Easing.bezier(0.55, 0, 0.9, 0.45) // gravity: slow start, fast end
-
+const OUT = Easing.bezier(0.22, 1, 0.36, 1) // entrances: quick start, long soft landing
+const IN = Easing.bezier(0.55, 0, 0.75, 0.2) // exits: slow start
 type K = [number, number][]
-/** keyframes per axis */
-function track(f: number, k: K, e = EASE) {
-  return kf(f, k, e)
-}
-const float = (f: number, amp: number, period: number, phase: number) => Math.sin((f / 30 / period) * TAU + phase) * amp
+const tr = (f: number, k: K, e = EASE) => kf(f, k, e)
+const float = (f: number, amp: number, period: number, phase: number) => Math.sin((f / 30 / period) * Math.PI * 2 + phase) * amp
 
-// Scene starts (frames)
-export const SC = { logo: 0, reveal: 150, dash: 330, cats: 510, print: 720, hero: 900, finale: 1050, end: 1200 }
+// Scene starts (frames, 30 fps)
+export const SC = { logo: 0, intro: 120, pos: 270, sales: 510, phone: 690, print: 900, hero: 1050, end: 1200 }
 
-export const R = 10 // camera distance, constant
 export function camera(f: number) {
-  const az = track(f, [
-    [0, 0.55], [140, -0.12], [170, -0.32], [320, 0.28], [340, 0.16], [500, -0.14], [520, -0.1], [710, 0.12],
-    [730, 0.75], [880, 0.12], [910, 0.3], [1040, -0.25], [1060, -0.1], [1200, 0.08],
+  // distance to the target: approach the tablet, push in on details, ease back
+  const dist = tr(f, [
+    [0, 9], [120, 9], [260, 8.4],
+    [300, 8.4], [330, 7.4], [420, 7.4], [446, 7.3], [536, 7.3], [566, 9.2], [680, 9.2],
+    [740, 6.4], [880, 6.4], [930, 6.8], [1040, 6.8], [1100, 9.8], [1200, 9.6],
   ])
-  const el = track(f, [
-    [0, 0.2], [150, 0.08], [330, 0.12], [510, 0.1], [720, 0.12], [740, 0.34], [880, 0.16], [900, 0.1], [1050, 0.12], [1200, 0.1],
+  const az = tr(f, [
+    [0, -0.18], [120, 0.04], [270, -0.08], [510, 0.06], [690, -0.04], [740, 0.12], [900, -0.08], [940, 0.22], [1050, 0.08], [1110, -0.1], [1200, 0.06],
   ])
-  const ty = track(f, [[0, 0.2], [150, 0], [730, 0], [760, 0.15], [880, 0.15], [910, 0], [1200, 0]])
-  return { az, el, target: [0, ty, 0] as [number, number, number] }
+  const el = tr(f, [[0, 0.06], [270, 0.1], [690, 0.08], [900, 0.12], [940, 0.3], [1040, 0.24], [1100, 0.1], [1200, 0.12]])
+  // what the camera looks at: the part of the screen being used
+  const tx = tr(f, [
+    [0, 0], [300, 0], [330, -0.22], [430, -0.22], [450, 0.02], [534, 0.02], [566, 0], [1200, 0],
+  ])
+  const ty = tr(f, [
+    [0, 0.05], [120, 0.05], [260, 0.18], [330, 0.08], [430, 0.08], [450, 0.12], [534, 0.12], [566, 0.22], [680, 0.22],
+    [740, -0.12], [880, -0.12], [940, -0.05], [1040, -0.05], [1100, 0.25], [1200, 0.25],
+  ])
+  return { dist, az, el, target: [tx, ty, 0] as [number, number, number] }
 }
 
-export function logo(f: number): Pose {
-  // S1: spins in and settles; lifts away for the devices. S6/S7: returns.
-  const inY = track(f, [[0, -0.4], [60, 0.25], [130, 0.25], [168, 4.6]], OUT)
-  const spin = track(f, [[0, -TAU * 1.25], [115, 0]], OUT)
-  const s1 = f < 200
-  if (s1) {
+/** The favicon tile: extrudes, catches a light sweep, then rises away. */
+export function logo(f: number): Pose & { extrude: number; sweep: number } {
+  const extrude = tr(f, [[8, 0.04], [52, 1]], OUT)
+  const sweep = tr(f, [[44, 0], [92, 1]])
+  if (f < 200) {
+    const y = tr(f, [[0, 0.15], [100, 0.15], [150, 3.6]], IN)
     return {
-      p: [0, inY + float(f, 0.03, 3, 0), 0],
-      r: [track(f, [[0, 0.35], [100, 0.05], [168, -0.7]]), spin, track(f, [[0, -0.2], [100, 0]])],
-      s: 1.55,
-      v: track(f, [[0, 0], [20, 1]]),
+      p: [0, y + float(f, 0.02, 3.5, 0), tr(f, [[100, 0], [150, -1.5]], IN)],
+      r: [tr(f, [[0, 0.12], [90, 0.04]]), tr(f, [[0, -0.42], [100, 0.1]], OUT), 0],
+      s: 1.5,
+      v: f < 150 ? 1 : 0,
+      extrude,
+      sweep,
     }
   }
-  // hero + finale
-  const y = track(f, [[895, -4.2], [945, 0.12], [1040, 0.12], [1070, 1.05]], OUT)
-  const z = track(f, [[895, -0.6], [1040, -0.6], [1070, 0]])
-  const s = track(f, [[1040, 1.0], [1075, 1.22]])
-  const rot = track(f, [[895, -TAU], [960, 0], [1045, 0], [1110, TAU]], EASE)
-  return { p: [0, y + float(f, 0.025, 3.2, 1), z], r: [0, rot, 0], s, v: f >= 895 ? 1 : 0 }
+  // returns for the hero shot
+  const y = tr(f, [[1085, 3.6], [1130, 1.95]], OUT)
+  return {
+    p: [0, y + float(f, 0.015, 3.5, 1), -0.3],
+    r: [0.05, tr(f, [[1085, 0.35], [1140, -0.04]], OUT), 0],
+    s: 0.9,
+    v: f >= 1085 ? 1 : 0,
+    extrude: 1,
+    sweep: tr(f, [[1140, 0], [1185, 1]]),
+  }
 }
 
 export function tablet(f: number): Pose {
-  const x = track(f, [
-    [150, 5.2], [215, 0.12], [330, 0.12], [370, 0], [720, 0], [760, 3.6], [895, 3.6], [940, 0], [1040, 0], [1060, 0], [1200, 0],
-  ], OUT)
-  const y = (() => {
-    if (f < 1045)
-      return track(f, [[150, 1.2], [215, 0.95], [330, 0.95], [370, 0.62], [510, 0.62], [540, 0.45], [720, 0.45], [760, 3.8], [895, 3.8], [940, 1.48], [1040, 1.48]], OUT)
-    if (f < 1080) return track(f, [[1045, 1.48], [1078, 7]], Easing.bezier(0.5, 0, 0.8, 0.6))
-    // fall from above and settle
-    return track(f, [[1080, 6.2], [1132, -1.12], [1146, -1.06], [1160, -1.1]], FALL) + (f > 1132 ? 0 : 0)
-  })()
-  const z = track(f, [[150, -0.8], [330, -0.8], [370, 0.6], [510, 0.6], [540, 0.8], [720, 0.8], [760, -0.5], [895, -0.5], [940, -0.3], [1040, -0.3], [1080, 0.2]])
-  const ry = (() => {
-    if (f < 900) {
-      const cam = camera(f).az
-      return track(f, [[150, Math.PI * 1.1], [240, -0.25], [330, -0.18], [370, cam * 0.75], [700, cam * 0.75], [760, 1.6]], OUT) * 1 +
-        (f >= 370 && f <= 700 ? 0 : 0)
-    }
-    if (f < 1045) return track(f, [[900, -1.2], [945, 0], [950, 0], [1035, TAU]], EASE)
-    return track(f, [[1080, -2.2], [1140, 0.12]], OUT)
-  })()
-  const rx = f < 1080 ? track(f, [[150, 0.3], [240, -0.06], [700, -0.06], [760, -0.9], [895, 0.5], [940, -0.04]]) : track(f, [[1080, 1.1], [1138, -0.1], [1160, -0.12]], OUT)
-  const rz = f < 1080 ? track(f, [[150, -0.25], [240, 0.04], [330, 0], [720, 0], [760, 0.5], [895, -0.4], [940, 0]]) : track(f, [[1080, 0.8], [1140, 0]], OUT)
-  const fl = f < 1132 ? float(f, 0.035, 3.4, 0.5) : float(f, 0.012, 3.4, 0.5)
-  return { p: [x, y + fl, z], r: [rx, ry, rz], s: 1, v: 1 }
+  const x = tr(f, [[690, 0], [745, -3.6], [1050, -3.6], [1100, -0.22]], OUT)
+  const y = tr(f, [[110, -4.2], [200, 0.18], [1050, 0.18], [1100, -0.05]], OUT) + (f > 690 && f < 1050 ? 0 : 0)
+  const z = tr(f, [[690, 0], [745, -1.6], [1050, -1.6], [1100, 0]])
+  const ry = tr(f, [[110, -0.32], [230, -0.06], [270, 0], [690, 0], [745, 0.5], [1050, 0.5], [1110, 0.1]], OUT)
+  const rx = tr(f, [[110, 0.42], [220, -0.05], [690, -0.05], [745, 0.05], [1050, 0.05], [1110, -0.06]], OUT)
+  const v = f >= 110 && (f < 760 || f >= 1040) ? 1 : 0
+  return { p: [x, y + float(f, 0.022, 4, 0.5), z], r: [rx, ry, 0], s: 1, v }
 }
 
 export function phone(f: number): Pose {
-  const x = track(f, [
-    [150, -4.6], [225, -0.62], [330, -0.62], [370, 0], [510, 0], [545, -0.8], [720, -0.8], [760, -4], [895, -4], [940, 0], [1040, 0], [1080, 0.78],
-  ], OUT)
-  const y = (() => {
-    if (f < 1045)
-      return track(f, [[150, -1.3], [225, -0.95], [330, -0.95], [370, -1.42], [510, -1.42], [545, -1.38], [720, -1.38], [760, -4.5], [895, -4.5], [940, -1.52], [1040, -1.52]], OUT)
-    if (f < 1080) return track(f, [[1048, -1.52], [1082, 7]], Easing.bezier(0.5, 0, 0.8, 0.6))
-    return track(f, [[1088, 6.6], [1142, -1.44], [1156, -1.38], [1170, -1.42]], FALL)
-  })()
-  const z = track(f, [[150, 0.9], [330, 0.9], [370, 1.3], [510, 1.3], [545, 0.4], [720, 0.4], [895, 0.9], [1040, 0.9], [1080, 1.25]])
-  const ry = (() => {
-    if (f < 900) {
-      const cam = camera(f).az
-      return track(f, [[150, -TAU - 0.8], [250, 0.35], [330, 0.3], [370, cam * 0.75], [510, cam * 0.75], [545, 0.42], [720, 0.42], [760, -1.4]], OUT)
-    }
-    if (f < 1045) return track(f, [[900, 1.2], [945, 0], [950, 0], [1035, TAU]], EASE)
-    return track(f, [[1088, 3.4], [1150, -0.32]], OUT)
-  })()
-  const rx = f < 1088 ? track(f, [[150, -0.2], [250, 0.02], [720, 0.02], [760, 0.8], [895, -0.5], [940, 0]]) : track(f, [[1088, -0.9], [1150, 0]], OUT)
-  const rz = f < 1088 ? track(f, [[150, 0.3], [250, -0.05], [330, 0], [545, -0.06], [720, -0.06], [760, -0.6], [895, 0.4], [940, 0]]) : track(f, [[1088, -0.7], [1150, 0.05]], OUT)
-  const fl = f < 1142 ? float(f, 0.04, 2.9, 2) : float(f, 0.012, 2.9, 2)
-  return { p: [x, y + fl, z], r: [rx, ry, rz], s: 1, v: 1 }
+  const x = tr(f, [[686, 2.8], [748, 0], [900, 0], [950, -2.4], [1050, -2.4], [1080, 3], [1128, 0.72]], OUT)
+  const y = tr(f, [[686, -0.2], [748, -0.15], [900, -0.15], [1080, -0.42]])
+  const z = tr(f, [[686, -0.4], [748, 0], [900, 0], [950, -0.6], [1080, 0.6], [1128, 1.1]])
+  const ry = tr(f, [[686, -0.55], [748, -0.12], [880, 0.1], [950, 0.6], [1080, -0.6], [1135, -0.28]], OUT)
+  const rx = tr(f, [[686, 0.1], [748, 0.02], [1128, 0.02]])
+  const rz = tr(f, [[686, -0.06], [748, 0], [1200, 0]])
+  const v = (f >= 686 && f < 960) || f >= 1078 ? 1 : 0
+  return { p: [x, y + float(f, 0.02, 3.6, 2), z], r: [rx, ry, rz], s: 1, v }
 }
 
 export function printer(f: number) {
-  const y = track(f, [[718, -5.2], [775, -1.25], [880, -1.25], [915, -5.6]], OUT)
-  const ry = track(f, [[718, -1.6], [780, -0.42], [860, -0.2], [915, 0.6]], OUT)
-  const rx = track(f, [[718, 0.9], [780, 0.48], [880, 0.42], [915, 0.9]])
-  const led = kf(f, [[782, 0], [790, 1]])
-  const paper = kf(f, [[796, 0], [868, 1]], Easing.bezier(0.3, 0, 0.6, 1))
-  return { p: [0, y + float(f, 0.02, 3, 0.3), 0.6] as [number, number, number], r: [rx, ry, 0] as [number, number, number], s: 1.75, led, paper, v: f > 712 && f < 920 }
+  const x = tr(f, [[905, 3.4], [960, 0.05], [1045, 0.05], [1090, 3.6]], OUT)
+  const ry = tr(f, [[905, -0.9], [965, -0.3], [1040, -0.18], [1090, -0.8]], OUT)
+  const led = kf(f, [[960, 0], [968, 1]])
+  const paper = kf(f, [[972, 0], [1036, 1]], Easing.bezier(0.3, 0, 0.6, 1))
+  return {
+    p: [x, -0.95 + float(f, 0.012, 3, 0.3), 0] as [number, number, number],
+    r: [0.38, ry, 0] as [number, number, number],
+    s: 1.25,
+    led,
+    paper,
+    v: f > 900 && f < 1095,
+  }
 }
 
-/** The light gets warmer/brighter with each scene and dims for the finale. */
 export function lights(f: number) {
   return {
-    key: track(f, [[0, 0.2], [40, 1.8], [150, 2.2], [1040, 2.2], [1060, 1.4], [1120, 2.4]]),
-    rim: track(f, [[0, 0], [60, 2.5], [1200, 2.5]]),
-    bg: track(f, [[0, 0.35], [60, 1], [1040, 1], [1070, 0.55], [1200, 0.7]]),
+    key: tr(f, [[0, 1.6], [1200, 1.6]]),
+    rim: tr(f, [[0, 0], [30, 1], [1200, 1]]),
   }
 }
