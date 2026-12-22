@@ -113,9 +113,9 @@ function Scene({ f, imgs }: { f: number; imgs: Images }) {
       )}
 
       {lg.v > 0 && <BlobShadow p={lg.p} ry={lg.r[1]} w={1.3 * lg.s} d={0.55 * lg.s} bottom={0.5 * lg.s} />}
-      {t.v > 0 && <BlobShadow p={t.p} ry={t.r[1]} w={3} d={0.8} bottom={0.84} />}
-      {ph.v > 0 && <BlobShadow p={ph.p} ry={ph.r[1]} w={1} d={0.45} bottom={0.74} />}
-      {pr.v && <BlobShadow p={[pr.p[0], pr.p[1], pr.p[2]]} ry={pr.r[1]} w={1.5} d={1.6} bottom={0.3} strength={1.4} />}
+      {t.v > 0 && <BlobShadow p={t.p} ry={t.r[1]} w={3 * t.s} d={0.8 * t.s} bottom={0.84 * t.s} />}
+      {ph.v > 0 && <BlobShadow p={ph.p} ry={ph.r[1]} w={1 * ph.s} d={0.45 * ph.s} bottom={0.74 * ph.s} />}
+      {pr.v && <BlobShadow p={[pr.p[0], pr.p[1], pr.p[2]]} ry={pr.r[1]} w={1.2 * pr.s} d={1.3 * pr.s} bottom={0.2 * pr.s} strength={1.4} />}
       <ContactShadows position={[0, FLOOR_Y + 0.004, 0]} opacity={0.35} scale={12} blur={3} far={2.5} resolution={1024} color="#1b2330" />
     </>
   )
@@ -163,7 +163,7 @@ export function Film3D({ frame }: { frame?: number }) {
       <Caption f={f} from={S.pos + 6} to={436} title={<>Tap a <Hi>category</Hi></>} sub="Add drinks to the order in a tap." />
       <Caption f={f} from={440} to={S.sales - 2} title={<>Checkout in <Hi>seconds</Hi></>} sub="Cash received, change shown." />
       <Caption f={f} from={S.sales + 40} to={S.phone + 6} title={<>Sales at a <Hi>glance</Hi></>} sub="Today and this month, as you sell." />
-      <Caption f={f} from={S.phone + 30} to={S.print - 4} title={<>Monitor from <Hi>anywhere</Hi></>} sub="Sales and orders on the owner's phone." />
+      <Caption f={f} from={S.phone + 78} to={S.print - 4} title={<>Monitor from <Hi>anywhere</Hi></>} sub="Sales and orders on the owner's phone." />
       <Caption f={f} from={S.print + 24} to={S.hero - 4} title={<>Print the <Hi>receipt</Hi></>} sub="On your 58 mm Bluetooth printer." />
       {/* final brand */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 540, textAlign: 'center', fontFamily: FONT, opacity: word, transform: `translateY(${(1 - word) * 18}px)` }}>
